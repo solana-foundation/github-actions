@@ -420,6 +420,19 @@ npx ts-node scripts/squad-closebuffer.ts \
  --program "BhV84MZrRnEvtWLdWMRJGJr1GbusxfVMHAwc3pq92g4z"
 ```
 
+# Release v0.2.16
+
+## New Features
+
+- `prepare-squads-release`: new `network` input (`mainnet`/`devnet`, default `mainnet`) for the verify PDA export, so devnet releases no longer queue a mainnet-only remote verify job
+- `npm-publish`: new `provenance` input (default `true`); set `false` to publish from a private repository, since npm rejects provenance attestations from private repos
+- `npm-publish`: new `require-dist` input (default `true`); set `false` for packages that ship their sources without a `dist/` build
+- `run-tests`: new `package_manager` input (default `yarn`); `pnpm` installs pnpm before installing dependencies
+
+## Improvements
+
+- `run-tests`: installs Surfpool when `anchor_version` is `1.x`
+
 # Release v0.2.15
 
 ## Bug Fixes

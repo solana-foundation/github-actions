@@ -70,7 +70,7 @@ runs:
         set -euo pipefail
         COMMENT_BODY="$(mktemp)"
         echo "COMMENT_BODY=$COMMENT_BODY" >> "$GITHUB_ENV"
-        python3 - "$REPORT_PATH" "$BASELINE_FROM_BASE" "$COMMENT_BODY" <<'PY'
+        python3 -I - "$REPORT_PATH" "$BASELINE_FROM_BASE" "$COMMENT_BODY" <<'PY'
         import sys
 
         report_path, baseline_path, out_path = sys.argv[1], sys.argv[2], sys.argv[3]
@@ -99,9 +99,9 @@ runs:
                     return line.strip()
             return ""
 
-        with open(report_path) as f:
+        with open(report_path, errors="replace") as f:
             report_text = f.read()
-        with open(baseline_path) as f:
+        with open(baseline_path, errors="replace") as f:
             baseline_text = f.read()
 
         header, rows = parse_table(report_text)
@@ -149,6 +149,7 @@ runs:
             out.append("|" + "|".join(["---"] * len(new_header)) + "|")
             present = set()
             for r in rows:
+                r = r + [""] * (len(header) - len(r))
                 name = r[ix_i] if ix_i is not None else ""
                 present.add(name)
                 cell = delta_cell(name, r[avg_i]) if avg_i is not None else ""
@@ -181,7 +182,7 @@ runs:
       run: |
         set -euo pipefail
         COMMENT_ID="$(gh api "repos/$REPO/issues/$PR/comments" --paginate \
-          --jq ".[] | select(.body | contains(\"$MARKER\")) | .id" | head -1)"
+          | jq -r --arg marker "$MARKER" '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith($marker))) | .id' | head -1)"
         if [ -n "$COMMENT_ID" ]; then
           gh api "repos/$REPO/issues/comments/$COMMENT_ID" -X PATCH -F body=@"$COMMENT_BODY"
         else

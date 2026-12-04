@@ -420,6 +420,14 @@ npx ts-node scripts/squad-closebuffer.ts \
  --program "BhV84MZrRnEvtWLdWMRJGJr1GbusxfVMHAwc3pq92g4z"
 ```
 
+# Release v0.2.17
+
+## Bug Fixes
+
+- `cu-benchmark`: only updates the comment it posted itself; before, any comment containing `<!-- cu-report -->` was edited, so a planted comment could take over the report
+- `cu-benchmark`: runs the renderer in Python isolated mode, so files in the checked-out repository cannot shadow standard library modules
+- `cu-benchmark`: renders reports with short table rows or invalid UTF-8 instead of failing the step
+
 # Release v0.2.16
 
 ## New Features

@@ -420,6 +420,17 @@ npx ts-node scripts/squad-closebuffer.ts \
  --program "BhV84MZrRnEvtWLdWMRJGJr1GbusxfVMHAwc3pq92g4z"
 ```
 
+# Release v0.2.18
+
+## New Features
+
+- `verify-build`: submits the remote verification job on devnet as well as mainnet, using the OtterSec devnet server. On devnet the submit is skipped when the installed `solana-verify` lacks `--remote-url`, so existing devnet runs keep passing
+- `verify-build`: new `remote-url` input selects a verification server for any other cluster; empty uses the OtterSec server for the cluster
+
+## Bug Fixes
+
+- Patched vulnerable transitive npm dependencies (`ws`, `base-x`, `js-yaml`, `minimatch`, `nanoid`, `serialize-javascript`, `toml`, `uuid`) to resolve open Dependabot alerts
+
 # Release v0.2.17
 
 ## Bug Fixes

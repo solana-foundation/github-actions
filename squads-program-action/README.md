@@ -23,7 +23,7 @@ will automatically handle the build, upload, and verify steps.
 ## Usage
 
 ```yaml
-- uses: Woody4618/squads-program-action@v0.4.0
+- uses: solana-foundation/squads-program-action@v0.5.2
   with:
     # Required: RPC URL for Solana
     rpc: ${{ secrets.RPC_URL }}
@@ -91,7 +91,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: Woody4618/squads-program-action@v0.4.0
+      - uses: solana-foundation/squads-program-action@v0.5.2
         with:
           rpc: ${{ secrets.RPC_URL }}
           program: BhV84MZrRnEvtWLdWMRJGJr1GbusxfVMHAwc3pq92g4z
@@ -133,7 +133,7 @@ jobs:
           keypair: ${{ secrets.DEPLOYER_KEYPAIR }}
           buffer-authority: ${{ secrets.SQUADS_VAULT }}
 
-      - uses: Woody4618/squads-program-action@v0.4.0
+      - uses: solana-foundation/squads-program-action@v0.5.2
         with:
           rpc: ${{ secrets.RPC_URL }}
           program: BhV84MZrRnEvtWLdWMRJGJr1GbusxfVMHAwc3pq92g4z

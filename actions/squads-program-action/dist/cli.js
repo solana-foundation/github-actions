@@ -1,12 +1,25 @@
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { parseArgs } from 'node:util';
-import { c as closeBuffers } from './close-buffer.js';
-import 'process';
+import { c as closeBuffers } from './chunks/lib.js';
+import './chunks/solana.js';
+import 'events';
+import 'https';
+import 'http';
+import 'net';
+import 'querystring';
+import 'tls';
+import 'crypto';
+import 'stream';
+import 'url';
+import 'zlib';
+import 'util';
 import 'buffer';
+import './chunks/vendor.js';
+import 'process';
 import 'fs/promises';
 import 'path';
-import 'events';
+import './chunks/squads-client.js';
 
 const USAGE = `Usage: close-buffer --rpc <url> --multisig <address> --buffer <address> [--buffer <address> ...]
                     (--keypair <path> | --export) [options]

@@ -1,7 +1,7 @@
 ## Reusable Github workflow to build, deploy and verify solana programs and IDLs
 
 This repository provides GitHub workflows that automatically build, verify, and deploy solana programs including their IDL uploads.
-These workflows use the [actions in this repository](../readme.md) and combine them into an easy to use workflow. 
+These workflows use the [actions in this repository](../readme.md) and combine them into an easy to use workflow.
 There is also squads multisig support which is highly recommended to be used.
 For the workflow you just need to set `use-squads` to true and add the needed secrets to use the [squads program action](../actions/squads-program-action/README.md) automatically.
 
@@ -31,10 +31,10 @@ The Squads action moved the same way, from `solana-foundation/squads-program-act
 - ✅ Running anchor tests
 - ✅ Caching for faster reruns for all installs
 - ✅ Extend program automatically
-  
+
 ### How to use
 
-Easiest is to follow this [Video Guide](https://youtu.be/h-ngRgWW_IM). 
+Easiest is to follow this [Video Guide](https://youtu.be/h-ngRgWW_IM).
 
 Create a Solana Program. Either a [native program](https://solana.com/de/developers/guides/getstarted/local-rust-hello-world) and an [anchor program](https://www.anchor-lang.com/docs/quickstart/local). The program with the `anchor.toml` and/or `cargo.toml` need to be in the root of your repository for these workflows to work out of the box.
 
@@ -107,7 +107,7 @@ There are three examples:
 
 - [Anchor Program](https://github.com/Woody4618/anchor-github-action-example)
 - [Native Program](https://github.com/Woody4618/native-solana-github-action-example)
-- [Anchor Program using Squads](https://github.com/Woody4618/workflow-tutorial) 
+- [Anchor Program using Squads](https://github.com/Woody4618/workflow-tutorial)
 
 ### How the workflows load the actions
 
@@ -133,7 +133,7 @@ MAINNET_MULTISIG=          # Mainnet Squads multisig address
 MAINNET_MULTISIG_VAULT=    # Mainnet Squads vault address
 ```
 
-This is how you can run anchor tests everytime tests or the program changed on push: 
+This is how you can run anchor tests everytime tests or the program changed on push:
 
 ```yaml
 name: Anchor Tests
@@ -338,7 +338,6 @@ It makes your program deployments more secure and is considered good practice.
 
 <img width="1345" alt="image" src="https://github.com/user-attachments/assets/c1b9d003-806f-4389-bf4c-3275f180f479" />
 
-
 2. Add your local keypair to the squad as a member (At least needs to have voter permissions) so that it can propose transactions. And also add that keypair as a github secret.
    To run it locally add the following to your .secrets file:
 
@@ -349,11 +348,9 @@ MAINNET_DEPLOYER_KEYPAIR=
 
 <img width="832" alt="image" src="https://github.com/user-attachments/assets/492eee0c-48d0-4748-838e-849d7b91f773" />
 
-
 2. Add the multisig information to your `.secrets` file if you want to run it locally or add them to your github action secrets (Not workflow secrets) if you want to run it in github actions:
 
 <img width="1384" alt="image" src="https://github.com/user-attachments/assets/8bb62dab-d17b-4163-be0f-52ce51affc32" />
-
 
 ```bash
 DEVNET_MULTISIG=        # Sadly at the time of writing squads V4 does not support devnet
@@ -369,7 +366,7 @@ The MULTISIG is the address of the multisig you want to use this one you can fin
 
 What this workflow will do is write a program and an IDL buffer for your program and then propose a transaction that you can approve in the Squads UI.
 
-Once the build was successful you can see the program upgrade transaction in your squads ui: 
+Once the build was successful you can see the program upgrade transaction in your squads ui:
 
 <img width="1836" alt="image" src="https://github.com/user-attachments/assets/fde50e11-00b8-4c3b-923f-f18029edacdf" />
 
@@ -377,22 +374,19 @@ Once the build was successful you can see the program upgrade transaction in you
 
 Proposing the transaction from CI requires the deployer keypair to have proposer permission in Squads. If you cannot add a CI key to your multisig, set `squads-export: true` (together with `use-squads: true`). The workflow then exports the combined transaction (program upgrade + IDL + verify PDA) instead of creating it on-chain. A multisig member imports it once into the Squads transaction builder to create the proposal — still one transaction and one approval. The exported transaction is printed in the job summary and available as the `squads_tx` workflow output.
 
-
 ### Additional step for verification when using squads
 
-The verification process with Osec API will start automatically as soon as you submitted the transaction in squads that wrote the Verify PDA. 
+The verification process with Osec API will start automatically as soon as you submitted the transaction in squads that wrote the Verify PDA.
 
-If it does not show as verified in the explorer after a while you can use this command to see the proggress of the verification or trigger a new run if it did not trigger automatcally: 
+If it does not show as verified in the explorer after a while you can use this command to see the proggress of the verification or trigger a new run if it did not trigger automatcally:
 
 ```bash
 solana-verify remote submit-job --program-id <yourProgramId>  --uploader <yourSquadVaultAddress>
 ```
 
-
 Close Buffer:
 
-In case your workflow fails and the buffer was already created and transfered to your squads vault you can close that buffer using this [script](../readme.md#close-buffer-in-case-of-failure). 
-
+In case your workflow fails and the buffer was already created and transfered to your squads vault you can close that buffer using this [script](../readme.md#close-buffer-in-case-of-failure).
 
 ### Running the actions locally (optional)
 
@@ -431,7 +425,6 @@ act -W .github/workflows/test.yaml \
  --input program=transaction-example
 ```
 
-
 ## 📝 Todo List
 
 ### Program Verification
@@ -463,4 +456,3 @@ act -W .github/workflows/test.yaml \
   - Research support for different test frameworks
 - [ ] Add Codama support
 - [ ] Add to solana helpers or mucho -> release
-

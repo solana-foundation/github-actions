@@ -23,8 +23,7 @@ outputs:
     description: "Surfnet RPC URL"
     value: http://127.0.0.1:8899
   kit-rpc-url:
-    description:
-      "RPC URL for clients built on @solana/kit; see e2e/rpc-shim.mjs"
+    description: "RPC URL for clients built on @solana/kit; see e2e/rpc-shim.mjs"
     value: http://127.0.0.1:8999
   deployer:
     description: "Deployer address"

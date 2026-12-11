@@ -80,10 +80,10 @@ on:
   workflow_dispatch:
     inputs:
       buffer:
-        description: 'Program buffer address'
+        description: "Program buffer address"
         required: true
       idl-buffer:
-        description: 'IDL buffer address'
+        description: "IDL buffer address"
         required: true
 
 jobs:
@@ -115,7 +115,7 @@ on:
   workflow_dispatch:
     inputs:
       buffer:
-        description: 'Program buffer address'
+        description: "Program buffer address"
         required: true
 
 jobs:
@@ -161,7 +161,7 @@ import, one approval.
     buffer: ${{ inputs.buffer }}
     metadata-buffer: ${{ steps.metadata-buffer.outputs.buffer }}
     multisig: ${{ secrets.MULTISIG }}
-    export: 'true'
+    export: "true"
     export-encoding: base58
 
 - run: echo "${{ steps.export-squads-tx.outputs.tx }}"

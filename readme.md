@@ -377,7 +377,7 @@ Pin this action to a released tag or commit SHA instead of `main`.
 
 After the action completes, use the program buffer from the job summary when creating the program upgrade in Squads.
 
-> **Squads "insecure" warning:** Program size is extended in CI (`write-program-buffer`). Metadata/IDL rent is pre-funded from the payer with `solana transfer` so the Squads proposal does not need a vault `SystemProgram.transfer`. Use `squads-program-action@v0.5.1` (or newer): it only transfers the lamport shortfall and skips the transfer entirely when CI already funded the account, and it treats a system-owned pre-funded PDA as a fresh init (owner check) so `Allocate` still works.
+> **Squads "insecure" warning:** Program size is extended in CI (`write-program-buffer`). Metadata/IDL rent is pre-funded from the payer with `solana transfer` so the Squads proposal does not need a vault `SystemProgram.transfer`. The Squads action (v0.5.1 or newer) only transfers the lamport shortfall and skips the transfer entirely when CI already funded the account, and it treats a system-owned pre-funded PDA as a fresh init (owner check) so `Allocate` still works.
 
 ## 📝 Todo List
 
@@ -413,7 +413,7 @@ After the action completes, use the program buffer from the job summary when cre
 - [ ] Add to solana helpers or mucho -> release
 - [ ] Write guide and record video
 
-# Close Buffer in case of failure
+## Close Buffer in case of failure
 
 There may the occasions where the release flow fails in between writing the program buffer and the program deploy in squads.
 In that case you may want to close a buffer that was already transferred authority to your multisig.
@@ -430,164 +430,11 @@ npx ts-node scripts/squad-closebuffer.ts \
  --program "BhV84MZrRnEvtWLdWMRJGJr1GbusxfVMHAwc3pq92g4z"
 ```
 
-# Release v0.2.18
+## Releasing
 
-## New Features
+The actions, the reusable workflows and the Squads action share one version and one tag. [CHANGELOG.md](CHANGELOG.md) lists what changed in each release.
 
-- `verify-build`: submits the remote verification job on devnet as well as mainnet, using the OtterSec devnet server. On devnet the submit is skipped when the installed `solana-verify` lacks `--remote-url`, so existing devnet runs keep passing
-- `verify-build`: new `remote-url` input selects a verification server for any other cluster; empty uses the OtterSec server for the cluster
+1. Open a pull request that adds a `## [X.Y.Z] - YYYY-MM-DD` section to `CHANGELOG.md`, sets `version` in `squads-program-action/package.json` and `package-lock.json`, and updates the `@vX.Y.Z` references in the docs.
+2. After it merges, run `scripts/release.sh vX.Y.Z` on an up-to-date `main`. It checks the version and the changelog, then creates and pushes the tag and publishes the GitHub release from the changelog section.
 
-## Bug Fixes
-
-- Patched vulnerable transitive npm dependencies (`ws`, `base-x`, `js-yaml`, `minimatch`, `nanoid`, `serialize-javascript`, `toml`, `uuid`) to resolve open Dependabot alerts
-
-# Release v0.2.17
-
-## Bug Fixes
-
-- `cu-benchmark`: only updates the comment it posted itself; before, any comment containing `<!-- cu-report -->` was edited, so a planted comment could take over the report
-- `cu-benchmark`: runs the renderer in Python isolated mode, so files in the checked-out repository cannot shadow standard library modules
-- `cu-benchmark`: renders reports with short table rows or invalid UTF-8 instead of failing the step
-
-# Release v0.2.16
-
-## New Features
-
-- `prepare-squads-release`: new `network` input (`mainnet`/`devnet`, default `mainnet`) for the verify PDA export, so devnet releases no longer queue a mainnet-only remote verify job
-- `npm-publish`: new `provenance` input (default `true`); set `false` to publish from a private repository, since npm rejects provenance attestations from private repos
-- `npm-publish`: new `require-dist` input (default `true`); set `false` for packages that ship their sources without a `dist/` build
-- `run-tests`: new `package_manager` input (default `yarn`); `pnpm` installs pnpm before installing dependencies
-
-## Improvements
-
-- `run-tests`: installs Surfpool when `anchor_version` is `1.x`
-
-# Release v0.2.15
-
-## Bug Fixes
-
-- Metadata/IDL rent pre-funding no longer depends on Node/npm. Address derivation now uses the `solana` CLI directly (`find-program-derived-address` for the canonical metadata PDA, `create-address-with-seed` for the Anchor IDL account), fixing an `ERR_MODULE_NOT_FOUND` on runners where the package was not locally installed
-- Seed hex encoding uses `od` (coreutils) instead of `xxd` so it does not depend on a tool that may be absent on the runner
-
-# Release v0.2.14
-
-## New Features
-
-- `write-metadata-buffer`: pre-funds the canonical metadata PDA from the payer (new `program-id`, `seed`, `prefund-account` inputs) so a Squads proposal can `Extend`/`SetData` without a vault `SystemProgram.transfer` that Squads flags as insecure
-- `write-idl-buffer`: pre-funds the Anchor IDL account rent from the deployer for the same reason
-- `prepare-squads-release`: new `metadata-seed` and `prefund-metadata-account` inputs; pre-funds the metadata PDA rent from the payer during buffer prep
-
-## Improvements
-
-- Only the lamport shortfall is transferred, and the step is skipped when the account is already rent-funded (safe no-op on re-runs)
-- `write-program-buffer`: clarified that the program is extended in CI from the deployer keypair (permissionless) so the vault never needs to move SOL
-
-## Notes
-
-- Pair with `squads-program-action@v0.5.1` (or newer), which transfers only the shortfall and treats a system-owned pre-funded PDA as a fresh init so `Allocate` still works
-
-## Required inputs
-
-- `write-metadata-buffer`: `program-id` is now needed for metadata PDA pre-funding. It stays optional for backward compatibility — if omitted, the buffer is still created and authority transferred, but the prefund step is skipped and a warning is logged (the Squads proposal may then still include a vault `SystemProgram.transfer`)
-- `write-idl-buffer` and `prepare-squads-release`: already required `program-id`, so no new required inputs; the new prefund inputs (`seed`/`metadata-seed`, `prefund-account`/`prefund-metadata-account`) are optional and default to `idl` / `true`
-
-# Release v0.2.13
-
-## New Features
-
-- `verify-build`: write the signer's verify PDA and queue the remote build via `solana-verify remote submit-job` (mainnet only), replacing the deprecated `--remote` flag; the built hash is recorded before deploy so the buffer is resolvable via the osec `/resolve-hash` endpoint
-
-# Release v0.2.12
-
-## New Features
-
-- `verify-build`: new `export-encoding` input (base58/base64) and `pda_tx` output for the exported verify PDA transaction
-- `metadata-upload`: export mode captures exported transactions into a new `tx` output (one per line, base58 default)
-- `verify-build`: pass `--base-image` and `--features` through build/verify
-
-## Bug Fixes
-
-- `write-program-buffer`: ensure program is extended by minimum 10,240 bytes
-
-# Release v0.2.11
-
-## Repository
-
-- Move repository references from `solana-developers` to `solana-foundation`
-
-## New Features
-
-- `cu-benchmark`: posts PR comments with per-instruction compute-unit deltas vs a committed baseline
-- `npm-publish`: publishes TypeScript packages to npm with pnpm using Trusted Publishing (OIDC, no `NODE_AUTH_TOKEN`)
-- `cargo-publish`: publishes Rust crates to crates.io using Trusted Publishing
-- `prepare-squads-release`: prepares program and metadata buffers with Squads vault authority, without creating a Squads proposal from CI
-
-## Improvements
-
-- Faster CLI installs in `setup-all` via `taiki-e/install-action`
-- More resilient program buffer writes with partial resume, diagnostics, and configurable RPC/TPU transport
-- Hardened `cargo-publish` and `npm-publish` validation and error handling
-
-## Documentation
-
-- Added README usage examples for publishing and Squads buffer-only releases
-- Added `cu-benchmark` README with report contract and workflow example
-- Added migration notice for the `solana-foundation` org move
-
-# Release v0.2.7
-
-## Pass library name to export pda tx
-
-# Release v0.2.3
-
-## Bug Fixes
-
-- Fix extend program size check
-
-# Release v0.2.2
-
-## Bug Fixes
-
-- Remove compute unit price from program extend
-
-# Release v0.2.1
-
-## Bug Fixes
-
-- Fixed program size extraction in buffer write action
-
-# Release v0.2.0
-
-## Major Changes
-
-- Combined setup actions into a single `setup-all` action
-- Improved version management with override capabilities
-- Added support for feature flags in builds and tests
-- Enhanced caching strategy for faster builds
-
-## New Features
-
-- Added version override inputs:
-  - `override-solana-version`
-  - `override-anchor-version`
-- Added feature flags support for tests
-- Added toml-cli caching
-- Improved error handling in buffer management
-
-## Breaking Changes
-
-- Removed individual setup actions in favor of `setup-all`
-- Changed input parameter naming convention (using underscores instead of hyphens)
-- Simplified build-verified action inputs
-
-## Bug Fixes
-
-- Fixed version extraction logic
-- Fixed cache key generation
-- Fixed buffer authority handling
-
-## Documentation
-
-- Updated README with detailed action descriptions
-- Added comprehensive input/output documentation
-- Added buffer cleanup instructions
+Tags are never moved, and there is no floating major tag such as `v1`: pin a release tag or, better, its commit SHA.

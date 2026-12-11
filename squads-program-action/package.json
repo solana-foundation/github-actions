@@ -1,7 +1,7 @@
 {
   "name": "squads-program-action",
   "description": "GitHub Action that creates Squads multisig transactions for Solana program upgrades",
-  "version": "0.5.2",
+  "version": "1.0.0",
   "author": "",
   "type": "module",
   "private": true,
@@ -21,7 +21,7 @@
     ".": "./dist/index.js"
   },
   "engines": {
-    "node": ">=20.18"
+    "node": ">=24"
   },
   "scripts": {
     "bundle": "npm run format:write && npm run package",
@@ -40,10 +40,10 @@
   "license": "MIT",
   "dependencies": {
     "@actions/core": "^3.0.1",
-    "@solana-program/compute-budget": "^0.13.0",
-    "@solana-program/program-metadata": "^0.5.1",
-    "@solana-program/system": "^0.11.0",
-    "@solana/kit": "^6.10.0",
+    "@solana-program/compute-budget": "^0.20.0",
+    "@solana-program/program-metadata": "^0.11.0",
+    "@solana-program/system": "^0.16.0",
+    "@solana/kit": "^8.6.0",
     "bs58": "^6.0.0"
   },
   "devDependencies": {
@@ -58,7 +58,7 @@
     "@rollup/plugin-replace": "^6.0.2",
     "@rollup/plugin-typescript": "^12.1.1",
     "@types/jest": "^29.5.14",
-    "@types/node": "^20.17.17",
+    "@types/node": "^24.0.0",
     "@typescript-eslint/eslint-plugin": "^8.23.0",
     "@typescript-eslint/parser": "^8.23.0",
     "codama": "1.11.0",

@@ -87,15 +87,10 @@ runs:
         cat surfpool.log rpc-shim.log
         exit 1
 
-    - name: Install harness dependencies
-      shell: bash
-      working-directory: ${{ github.action_path }}/..
-      run: npm ci --ignore-scripts
-
     - name: Create keypairs and multisig
       id: setup
       shell: bash
-      run: node "$GITHUB_ACTION_PATH/../harness.mjs" setup http://127.0.0.1:8899 "$RUNNER_TEMP/e2e-keys" >> "$GITHUB_OUTPUT"
+      run: node "$GITHUB_ACTION_PATH/../../actions/squads-program-action/dist/e2e-harness.js" setup http://127.0.0.1:8999 "$RUNNER_TEMP/e2e-keys" >> "$GITHUB_OUTPUT"
 
     # The fixture programs are mainnet programs the surfnet forks on demand:
     # SPL Memo as v1 and the larger Associated Token Account program as v2, so

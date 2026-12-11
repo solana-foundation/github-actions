@@ -58,10 +58,11 @@ async function setup(rpcUrl, outDir) {
   }
 
   const [programConfigPda] = multisig.getProgramConfigPda({})
-  const programConfig = await multisig.accounts.ProgramConfig.fromAccountAddress(
-    connection,
-    programConfigPda
-  )
+  const programConfig =
+    await multisig.accounts.ProgramConfig.fromAccountAddress(
+      connection,
+      programConfigPda
+    )
   const [multisigPda] = multisig.getMultisigPda({
     createKey: createKey.publicKey
   })

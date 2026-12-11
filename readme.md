@@ -5,11 +5,11 @@ It is highly recommended to use the squads integration for program deployments.
 
 ### What is in this repository
 
-| Path | What it is | Docs |
-| --- | --- | --- |
-| `actions/<action>/action.yaml` | Composite actions for building, verifying, deploying and publishing | This file |
-| `.github/workflows/` | Reusable workflows that combine the actions | [docs/workflows.md](docs/workflows.md) |
-| `actions/squads-program-action/` | Action that creates the Squads multisig upgrade transaction | [actions/squads-program-action/README.md](actions/squads-program-action/README.md) |
+| Path                             | What it is                                                          | Docs                                                                               |
+| -------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `actions/<action>/action.yaml`   | Composite actions for building, verifying, deploying and publishing | This file                                                                          |
+| `.github/workflows/`             | Reusable workflows that combine the actions                         | [docs/workflows.md](docs/workflows.md)                                             |
+| `actions/squads-program-action/` | Action that creates the Squads multisig upgrade transaction         | [actions/squads-program-action/README.md](actions/squads-program-action/README.md) |
 
 > **Action paths:** Actions live under `actions/`. Reference them as `solana-foundation/github-actions/actions/<action>@<release-tag-or-commit-sha>`. Releases before this layout used `solana-foundation/github-actions/<action>@...`; those tags and commit SHAs keep working, but upgrading to a newer release means adding `actions/` to the path. Reusable workflow paths (`.github/workflows/...`) did not change.
 

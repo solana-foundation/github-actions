@@ -1,9 +1,27 @@
-.secrets
-.env
-.anchor
-.DS_Store
-target
-**/*.rs.bk
+# Dependencies and package manager state
 node_modules
-test-ledger
+.npm
 .yarn
+
+# Node logs, caches and test output
+*.log
+*.tsbuildinfo
+.eslintcache
+coverage
+
+# Local environment and secrets
+.env
+.env.test
+.secrets
+
+# Solana and Anchor build output
+.anchor
+target
+test-ledger
+**/*.rs.bk
+
+# Editor and OS files
+.DS_Store
+Thumbs.db
+.idea
+*.code-workspace

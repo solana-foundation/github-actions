@@ -156,13 +156,15 @@ jobs:
       # SetData copies the metadata buffer without closing it, so its rent stays
       # locked under the vault until a close proposal runs.
       - name: Propose closing the leftover metadata buffer
-        uses: ./actions/squads-program-action
-        with:
-          mode: close-buffer
-          rpc: ${{ steps.net.outputs.kit-rpc-url }}
-          metadata-buffer: ${{ steps.metadata-buffer.outputs.buffer }}
-          multisig: ${{ steps.net.outputs.multisig }}
-          keypair: ${{ steps.net.outputs.deployer-keypair }}
+        env:
+          RPC_URL: ${{ steps.net.outputs.kit-rpc-url }}
+          MULTISIG: ${{ steps.net.outputs.multisig }}
+          BUFFER: ${{ steps.metadata-buffer.outputs.buffer }}
+          DEPLOYER_KEYPAIR_FILE: ${{ steps.net.outputs.deployer-keypair-file }}
+        run: |
+          node actions/squads-program-action/dist/cli.js --rpc "$RPC_URL" \
+            --multisig "$MULTISIG" --buffer "$BUFFER" \
+            --keypair "$DEPLOYER_KEYPAIR_FILE"
 
       - name: Approve and execute the close
         env:

@@ -191,29 +191,14 @@ to recover their rent.
 
 ## Close Buffers
 
-With `mode: close-buffer`, the action creates a vault transaction and its
-proposal that close `buffer`, `idl-buffer` and `metadata-buffer`, whichever are
-set. Each may be a program buffer, an Anchor IDL buffer or a program-metadata
-buffer; the action picks the close instruction from the account's owner. The
-rent goes to the vault, or to `recipient` if set. The action fails without
+Buffers whose authority is the vault can only be closed through the multisig.
+The bundled command line creates a vault transaction and its proposal that close
+them, and runs from a clone without installing anything. Pass `--buffer` once
+per buffer; each may be a program buffer, an Anchor IDL buffer or a
+program-metadata buffer, and the close instruction is picked from the account's
+owner. The rent goes to the vault, or to `--recipient` if set. It fails without
 creating anything if a buffer does not exist, its authority is not the vault, or
 it is a program's live Anchor IDL account.
-
-```yaml
-- uses: solana-foundation/github-actions/squads-program-action@<release-tag-or-commit-sha>
-  with:
-    mode: close-buffer
-    rpc: ${{ secrets.RPC_URL }}
-    metadata-buffer: <buffer left over from the upgrade>
-    multisig: ${{ secrets.MULTISIG }}
-    keypair: ${{ secrets.KEYPAIR }}
-```
-
-`export: true` works here as well and prints the close transaction for the
-Squads transaction builder instead.
-
-The same flow runs from a clone without installing anything, taking the keypair
-as a file and `--buffer` once per buffer:
 
 ```bash
 node actions/squads-program-action/dist/cli.js \
@@ -223,7 +208,9 @@ node actions/squads-program-action/dist/cli.js \
   --keypair ~/.config/solana/id.json
 ```
 
-Run it with `--help` for all options.
+Use `--export` instead of `--keypair` to print the transaction for the Squads
+transaction builder, so no member keypair is needed. Run it with `--help` for
+all options.
 
 ## Security Notes
 

@@ -432,7 +432,7 @@ node actions/squads-program-action/dist/cli.js \
  --keypair ~/.config/solana/id.json
 ```
 
-It creates the vault transaction and its proposal; members then approve and execute it in the Squads UI. The rent goes to the vault unless you pass `--recipient`. Use `--export` instead of `--keypair` to print the transaction for the Squads transaction builder. In a workflow, use the Squads action with `mode: close-buffer` (see [squads-program-action](squads-program-action/README.md#close-buffers)).
+It creates the vault transaction and its proposal; members then approve and execute it in the Squads UI. The rent goes to the vault unless you pass `--recipient`. Use `--export` instead of `--keypair` to print the transaction for the Squads transaction builder, so no member keypair is needed on the machine.
 
 ## Releasing
 

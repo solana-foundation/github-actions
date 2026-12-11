@@ -1,5 +1,4 @@
 import * as core from '@actions/core'
-import { closeBuffers } from './close-buffer.js'
 import { main as squadUpgradeMain } from './squad-upgrade.js'
 
 /**
@@ -10,7 +9,6 @@ import { main as squadUpgradeMain } from './squad-upgrade.js'
 export async function run(): Promise<void> {
   try {
     // Retrieve inputs
-    const mode = core.getInput('mode') || 'upgrade'
     const rpc = core.getInput('rpc')
     const program = core.getInput('program')
     const buffer = core.getInput('buffer')
@@ -30,39 +28,21 @@ export async function run(): Promise<void> {
     if (exportEncoding !== 'base58' && exportEncoding !== 'base64')
       throw new Error('Invalid export encoding, use base58 or base64')
 
-    let exportedTx: string | undefined
-    if (mode === 'close-buffer') {
-      exportedTx = await closeBuffers({
-        rpc,
-        multisig,
-        buffers: [buffer, idlBuffer, metadataBuffer].filter(Boolean),
-        keypair,
-        vaultIndex,
-        priorityFee,
-        recipient: core.getInput('recipient') || undefined,
-        exportOnly,
-        exportEncoding
-      })
-    } else if (mode === 'upgrade') {
-      if (!program) throw new Error('program is required in upgrade mode')
-      if (!buffer) throw new Error('buffer is required in upgrade mode')
-      exportedTx = await squadUpgradeMain({
-        rpc,
-        program,
-        buffer,
-        idlBuffer,
-        metadataBuffer,
-        multisig,
-        keypair,
-        vaultIndex,
-        priorityFee,
-        pdaTx,
-        exportOnly,
-        exportEncoding
-      })
-    } else {
-      throw new Error(`Invalid mode ${mode}, use upgrade or close-buffer`)
-    }
+    // Call the squad-upgrade main function with the inputs
+    const exportedTx = await squadUpgradeMain({
+      rpc,
+      program,
+      buffer,
+      idlBuffer,
+      metadataBuffer,
+      multisig,
+      keypair,
+      vaultIndex,
+      priorityFee,
+      pdaTx,
+      exportOnly,
+      exportEncoding
+    })
 
     if (exportedTx) core.setOutput('tx', exportedTx)
   } catch (error) {

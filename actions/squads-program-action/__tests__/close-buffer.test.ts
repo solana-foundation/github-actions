@@ -23,7 +23,7 @@ import {
   PROPOSAL_CREATE_DISCRIMINATOR,
   VAULT_TRANSACTION_CREATE_DISCRIMINATOR
 } from '../src/generated/squads/index.js'
-import { getAnchorIdlAddress } from '../src/squad-upgrade.js'
+import { getAnchorIdlAddress } from '../src/close-instructions.js'
 import { getVaultPda } from '../src/squads.js'
 
 const squadsGolden = JSON.parse(

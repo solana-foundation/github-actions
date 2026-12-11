@@ -1,5 +1,108 @@
-import { B as createRpc, C as createDefaultRpcTransport, D as createSolanaRpcApi, E as getBase64Encoder, F as DEFAULT_RPC_CONFIG, G as getTransactionEncoder, H as getCompiledTransactionMessageEncoder, I as signBytes, J as isWritableRole, K as isSignerRole, L as COMPUTE_BUDGET_PROGRAM_ADDRESS, M as getSetComputeUnitPriceInstruction, N as getSetComputeUnitLimitInstruction, O as getBase64Decoder, P as getProgramDerivedAddress, f as getAddressEncoder, s as getU64Encoder, Q as createNoopSigner, R as address, S as bs58, T as createAddressWithSeed, U as createKeyPairSignerFromBytes, A as AccountRole, V as findCanonicalPda, W as PROGRAM_METADATA_PROGRAM_ADDRESS, X as ACCOUNT_HEADER_LENGTH, Y as getTransferSolInstruction, Z as getExtendInstruction, _ as getSetDataInstruction, $ as DataSource, a0 as Format, a1 as Compression, a2 as Encoding, a3 as getAllocateInstruction, a4 as getWriteInstruction, a5 as getInitializeInstruction, a6 as getTransactionDecoder, a7 as getCompiledTransactionMessageDecoder, e as getAddressDecoder, a8 as getBufferDecoder, a9 as AccountDiscriminator, aa as getCloseInstruction } from './solana.js';
+import { a as address, g as getAddressDecoder, A as AccountRole, P as PROGRAM_METADATA_PROGRAM_ADDRESS, b as getBufferDecoder, c as AccountDiscriminator, d as getCloseInstruction, e as getProgramDerivedAddress, f as createAddressWithSeed, h as createNoopSigner, i as createRpc, j as createDefaultRpcTransport, k as createSolanaRpcApi, l as getBase64Encoder, D as DEFAULT_RPC_CONFIG, m as getTransactionEncoder, n as getCompiledTransactionMessageEncoder, s as signBytes, o as isWritableRole, p as isSignerRole, C as COMPUTE_BUDGET_PROGRAM_ADDRESS, q as getSetComputeUnitPriceInstruction, r as getSetComputeUnitLimitInstruction, t as getBase64Decoder, u as getAddressEncoder, v as getU64Encoder, w as bs58, x as createKeyPairSignerFromBytes, y as findCanonicalPda, z as ACCOUNT_HEADER_LENGTH, B as getTransferSolInstruction, E as getExtendInstruction, F as getSetDataInstruction, G as DataSource, H as Format, I as Compression, J as Encoding, K as getAllocateInstruction, L as getWriteInstruction, M as getInitializeInstruction, N as getTransactionDecoder, O as getCompiledTransactionMessageDecoder } from './solana.js';
 import { M as MULTISIG_DISCRIMINATOR, g as getMultisigDecoder, a as getVaultTransactionCreateInstruction, S as SQUADS_MULTISIG_PROGRAM_PROGRAM_ADDRESS, b as getTransactionMessageEncoder, c as getProposalCreateInstruction } from './squads-client.js';
+
+const BPF_UPGRADE_LOADER_ID$1 = address('BPFLoaderUpgradeab1e11111111111111111111111');
+// UpgradeableLoaderState::Buffer, bincode encoded as a little-endian u32.
+const LOADER_BUFFER_TAG = 1;
+// UpgradeableLoaderInstruction::Close
+const LOADER_CLOSE_DATA = new Uint8Array([5, 0, 0, 0]);
+// sha256("account:IdlAccount")[..8]
+const ANCHOR_IDL_ACCOUNT_DISCRIMINATOR = new Uint8Array([
+    0x8c, 0x24, 0xa6, 0x02, 0x67, 0xc5, 0x21, 0xa4
+]);
+// Anchor's IDL_IX_TAG followed by IdlInstruction::Close
+const ANCHOR_IDL_CLOSE_DATA = new Uint8Array([
+    0x40, 0xf4, 0xbc, 0x78, 0xa7, 0xe9, 0x69, 0x0a, 0x05
+]);
+/**
+ * Builds the instruction that closes `bufferAddress` with `authority` as its
+ * signer and sends the rent to `recipient`.
+ *
+ * The buffer's owner picks the close instruction: the upgradeable BPF loader
+ * for program buffers, program-metadata for metadata buffers, and Anchor's IDL
+ * instruction for Anchor IDL buffers owned by any other program.
+ *
+ * Throws if the account is not a buffer of one of those kinds, if it is the
+ * program's live Anchor IDL account, or if `authority` is not the buffer's
+ * authority, so a proposal is never created for a close that cannot succeed.
+ */
+async function createCloseBufferInstruction(bufferAddress, account, authority, recipient) {
+    const { owner, data } = account;
+    if (owner === BPF_UPGRADE_LOADER_ID$1) {
+        const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+        if (data.length < 4 || view.getUint32(0, true) !== LOADER_BUFFER_TAG) {
+            throw new Error(`${bufferAddress} is owned by the BPF loader but is not a program buffer`);
+        }
+        const bufferAuthority = data[4] === 1 ? getAddressDecoder().decode(data, 5) : undefined;
+        assertAuthority(bufferAddress, bufferAuthority, authority);
+        return {
+            kind: 'program',
+            instruction: {
+                programAddress: BPF_UPGRADE_LOADER_ID$1,
+                accounts: [
+                    { address: bufferAddress, role: AccountRole.WRITABLE },
+                    { address: recipient, role: AccountRole.WRITABLE },
+                    { address: authority, role: AccountRole.READONLY_SIGNER }
+                ],
+                data: LOADER_CLOSE_DATA
+            }
+        };
+    }
+    if (owner === PROGRAM_METADATA_PROGRAM_ADDRESS) {
+        const buffer = getBufferDecoder().decode(data);
+        if (buffer.discriminator !== AccountDiscriminator.Buffer) {
+            throw new Error(`${bufferAddress} is a program-metadata account but not a buffer`);
+        }
+        assertAuthority(bufferAddress, buffer.authority.__option === 'Some' ? buffer.authority.value : undefined, authority);
+        return {
+            kind: 'program-metadata',
+            instruction: getCloseInstruction({
+                account: bufferAddress,
+                authority: createNoopSigner(authority),
+                destination: recipient
+            })
+        };
+    }
+    if (data.length >= 40 &&
+        ANCHOR_IDL_ACCOUNT_DISCRIMINATOR.every((byte, i) => data[i] === byte)) {
+        if (bufferAddress === (await getAnchorIdlAddress(owner))) {
+            throw new Error(`${bufferAddress} is the live Anchor IDL account of ${owner}, not a buffer`);
+        }
+        assertAuthority(bufferAddress, getAddressDecoder().decode(data, 8), authority);
+        return {
+            kind: 'anchor-idl',
+            instruction: {
+                programAddress: owner,
+                accounts: [
+                    { address: bufferAddress, role: AccountRole.WRITABLE },
+                    { address: authority, role: AccountRole.READONLY_SIGNER },
+                    { address: recipient, role: AccountRole.WRITABLE }
+                ],
+                data: ANCHOR_IDL_CLOSE_DATA
+            }
+        };
+    }
+    throw new Error(`${bufferAddress} (owner ${owner}) is not a program, program-metadata or Anchor IDL buffer`);
+}
+function assertAuthority(bufferAddress, bufferAuthority, expected) {
+    if (bufferAuthority !== expected) {
+        throw new Error(`Buffer ${bufferAddress} has authority ${bufferAuthority ?? 'none'}, ` +
+            `but the Squads vault is ${expected}`);
+    }
+}
+// Same as Anchor's `idlAddress`: derived with seed "anchor:idl" from the
+// program's PDA with no seeds.
+async function getAnchorIdlAddress(programId) {
+    const [base] = await getProgramDerivedAddress({
+        programAddress: programId,
+        seeds: []
+    });
+    return createAddressWithSeed({
+        baseAddress: base,
+        programAddress: programId,
+        seed: 'anchor:idl'
+    });
+}
 
 /**
  * Like kit's `createSolanaRpc`, but without its default `confirmed`
@@ -501,7 +604,7 @@ async function createVaultTransactionCreateInstruction({ multisigPda, transactio
 
 const REALLOC_LIMIT = 10240;
 const MAX_TRANSACTION_BYTES = 1232;
-const BPF_UPGRADE_LOADER_ID$1 = address('BPFLoaderUpgradeab1e11111111111111111111111');
+const BPF_UPGRADE_LOADER_ID = address('BPFLoaderUpgradeab1e11111111111111111111111');
 const SYSVAR_RENT_ADDRESS = address('SysvarRent111111111111111111111111111111111');
 const SYSVAR_CLOCK_ADDRESS = address('SysvarC1ock11111111111111111111111111111111');
 async function main({ rpc, program, buffer, idlBuffer, metadataBuffer, multisig: multisigAddress, keypair, vaultIndex, priorityFee, pdaTx, exportOnly, exportEncoding }) {
@@ -545,8 +648,10 @@ async function main({ rpc, program, buffer, idlBuffer, metadataBuffer, multisig:
     if (!programAccount || !bufferAccount) {
         throw new Error('Could not fetch program or buffer account');
     }
-    // Create both upgrade instructions
-    const programUpgradeIx = await createProgramUpgradeInstruction(programId, programBuffer, vaultPda, keypairObj?.address ?? vaultPda);
+    // The program buffer's rent goes here when the upgrade consumes it, and the
+    // IDL buffer's rent when it is closed below.
+    const spill = keypairObj?.address ?? vaultPda;
+    const programUpgradeIx = await createProgramUpgradeInstruction(programId, programBuffer, vaultPda, spill);
     // Build transaction message with all instructions
     let instructions = [];
     let memo = 'Program upgrade';
@@ -564,6 +669,18 @@ async function main({ rpc, program, buffer, idlBuffer, metadataBuffer, multisig:
     }
     // Add program upgrade instruction
     instructions.push(programUpgradeIx);
+    // Anchor's SetBuffer and program-metadata's SetData copy the IDL buffer
+    // without closing it, unlike the program upgrade, so close it here.
+    const idlSourceBuffer = idlBufferObj ?? metadataBufferObj;
+    if (idlSourceBuffer) {
+        const account = await fetchAccount(connection, idlSourceBuffer, 'confirmed');
+        if (!account) {
+            throw new Error(`IDL buffer ${idlSourceBuffer} not found`);
+        }
+        const { instruction } = await createCloseBufferInstruction(idlSourceBuffer, account, vaultPda, spill);
+        instructions.push(instruction);
+        console.log(`Closing IDL buffer ${idlSourceBuffer} after the update`);
+    }
     // Add verification instruction if provided
     if (pdaTx) {
         const verificationTx = await parseVerificationTransaction(pdaTx);
@@ -789,22 +906,9 @@ async function createMetadataInstructions(connection, programId, bufferAddress, 
     }));
     return instructions;
 }
-// Same as Anchor's `idlAddress`: derived with seed "anchor:idl" from the
-// program's PDA with no seeds.
-async function getAnchorIdlAddress(programId) {
-    const [base] = await getProgramDerivedAddress({
-        programAddress: programId,
-        seeds: []
-    });
-    return createAddressWithSeed({
-        baseAddress: base,
-        programAddress: programId,
-        seed: 'anchor:idl'
-    });
-}
 async function getProgramDataAddress(programId) {
     const [programDataAddress] = await getProgramDerivedAddress({
-        programAddress: BPF_UPGRADE_LOADER_ID$1,
+        programAddress: BPF_UPGRADE_LOADER_ID,
         seeds: [getAddressEncoder().encode(programId)]
     });
     return programDataAddress;
@@ -840,7 +944,7 @@ async function createProgramUpgradeInstruction(programId, bufferAddress, upgrade
             { address: SYSVAR_CLOCK_ADDRESS, role: AccountRole.READONLY },
             { address: upgradeAuthority, role: AccountRole.READONLY_SIGNER }
         ],
-        programAddress: BPF_UPGRADE_LOADER_ID$1,
+        programAddress: BPF_UPGRADE_LOADER_ID,
         data: new Uint8Array([3, 0, 0, 0])
     };
 }
@@ -949,95 +1053,6 @@ async function getAccountInfoWithRetry(connection, pubkey, retries = 5, delay = 
 //   }).catch(console.error);
 // }
 
-const BPF_UPGRADE_LOADER_ID = address('BPFLoaderUpgradeab1e11111111111111111111111');
-// UpgradeableLoaderState::Buffer, bincode encoded as a little-endian u32.
-const LOADER_BUFFER_TAG = 1;
-// UpgradeableLoaderInstruction::Close
-const LOADER_CLOSE_DATA = new Uint8Array([5, 0, 0, 0]);
-// sha256("account:IdlAccount")[..8]
-const ANCHOR_IDL_ACCOUNT_DISCRIMINATOR = new Uint8Array([
-    0x8c, 0x24, 0xa6, 0x02, 0x67, 0xc5, 0x21, 0xa4
-]);
-// Anchor's IDL_IX_TAG followed by IdlInstruction::Close
-const ANCHOR_IDL_CLOSE_DATA = new Uint8Array([
-    0x40, 0xf4, 0xbc, 0x78, 0xa7, 0xe9, 0x69, 0x0a, 0x05
-]);
-/**
- * Builds the instruction that closes `bufferAddress` with `authority` as its
- * signer and sends the rent to `recipient`.
- *
- * The buffer's owner picks the close instruction: the upgradeable BPF loader
- * for program buffers, program-metadata for metadata buffers, and Anchor's IDL
- * instruction for Anchor IDL buffers owned by any other program.
- *
- * Throws if the account is not a buffer of one of those kinds, if it is the
- * program's live Anchor IDL account, or if `authority` is not the buffer's
- * authority, so a proposal is never created for a close that cannot succeed.
- */
-async function createCloseBufferInstruction(bufferAddress, account, authority, recipient) {
-    const { owner, data } = account;
-    if (owner === BPF_UPGRADE_LOADER_ID) {
-        const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
-        if (data.length < 4 || view.getUint32(0, true) !== LOADER_BUFFER_TAG) {
-            throw new Error(`${bufferAddress} is owned by the BPF loader but is not a program buffer`);
-        }
-        const bufferAuthority = data[4] === 1 ? getAddressDecoder().decode(data, 5) : undefined;
-        assertAuthority(bufferAddress, bufferAuthority, authority);
-        return {
-            kind: 'program',
-            instruction: {
-                programAddress: BPF_UPGRADE_LOADER_ID,
-                accounts: [
-                    { address: bufferAddress, role: AccountRole.WRITABLE },
-                    { address: recipient, role: AccountRole.WRITABLE },
-                    { address: authority, role: AccountRole.READONLY_SIGNER }
-                ],
-                data: LOADER_CLOSE_DATA
-            }
-        };
-    }
-    if (owner === PROGRAM_METADATA_PROGRAM_ADDRESS) {
-        const buffer = getBufferDecoder().decode(data);
-        if (buffer.discriminator !== AccountDiscriminator.Buffer) {
-            throw new Error(`${bufferAddress} is a program-metadata account but not a buffer`);
-        }
-        assertAuthority(bufferAddress, buffer.authority.__option === 'Some' ? buffer.authority.value : undefined, authority);
-        return {
-            kind: 'program-metadata',
-            instruction: getCloseInstruction({
-                account: bufferAddress,
-                authority: createNoopSigner(authority),
-                destination: recipient
-            })
-        };
-    }
-    if (data.length >= 40 &&
-        ANCHOR_IDL_ACCOUNT_DISCRIMINATOR.every((byte, i) => data[i] === byte)) {
-        if (bufferAddress === (await getAnchorIdlAddress(owner))) {
-            throw new Error(`${bufferAddress} is the live Anchor IDL account of ${owner}, not a buffer`);
-        }
-        assertAuthority(bufferAddress, getAddressDecoder().decode(data, 8), authority);
-        return {
-            kind: 'anchor-idl',
-            instruction: {
-                programAddress: owner,
-                accounts: [
-                    { address: bufferAddress, role: AccountRole.WRITABLE },
-                    { address: authority, role: AccountRole.READONLY_SIGNER },
-                    { address: recipient, role: AccountRole.WRITABLE }
-                ],
-                data: ANCHOR_IDL_CLOSE_DATA
-            }
-        };
-    }
-    throw new Error(`${bufferAddress} (owner ${owner}) is not a program, program-metadata or Anchor IDL buffer`);
-}
-function assertAuthority(bufferAddress, bufferAuthority, expected) {
-    if (bufferAuthority !== expected) {
-        throw new Error(`Buffer ${bufferAddress} has authority ${bufferAuthority ?? 'none'}, ` +
-            `but the Squads vault is ${expected}`);
-    }
-}
 /**
  * Creates a Squads vault transaction and its proposal that close the given
  * program, program-metadata or Anchor IDL buffers, whose authority must be the

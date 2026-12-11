@@ -176,18 +176,20 @@ limit, the action fails instead of exporting a partial transaction.
 1. The action creates a transaction in your Squads multisig containing:
    - Program upgrade instruction
    - IDL upgrade instruction
+   - Close of the IDL or metadata buffer, returning its rent
    - PDA verification (if provided)
 2. Visit [Squads UI](https://v4.squads.so/) to:
    - Review the transaction
    - Approve with required signatures
 3. Once enough members approve, Squads executes:
    - Program upgrade
-   - IDL update (if included)
+   - IDL update and buffer close (if included)
    - PDA verification (if included)
 
-The upgrade consumes the program buffer. The `metadata-buffer` and `idl-buffer`
-accounts stay open with the vault as their authority; close them as shown below
-to recover their rent.
+The upgrade consumes the program buffer and closes the `idl-buffer` or
+`metadata-buffer`. Their rent goes to the keypair's address, or to the vault
+when exporting. A buffer can still be left behind when a release fails before
+the proposal executes; close it as shown below.
 
 ## Close Buffers
 

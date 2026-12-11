@@ -1,0 +1,115 @@
+name: "Set up e2e surfnet"
+description:
+  "Starts a local surfnet forked from mainnet, creates fresh keypairs and a
+  Squads multisig, and places the v1 fixture program in target/deploy. Used by
+  .github/workflows/e2e.yml only."
+
+inputs:
+  surfpool-version:
+    description: "Surfpool release tag to install"
+    required: false
+    default: "v1.8.0"
+  surfpool-sha256:
+    description: "SHA-256 of surfpool-linux-x64.tar.gz for that release"
+    required: false
+    default: "2431373caf9445f1e7fabfa4c1ab198381879124843d20678b16df77c2139f46"
+  program:
+    description: "Name the fixture program is placed under in target/deploy"
+    required: false
+    default: "e2e_fixture"
+
+outputs:
+  rpc-url:
+    description: "Surfnet RPC URL"
+    value: http://127.0.0.1:8899
+  kit-rpc-url:
+    description:
+      "RPC URL for clients built on @solana/kit; see e2e/rpc-shim.mjs"
+    value: http://127.0.0.1:8999
+  deployer:
+    description: "Deployer address"
+    value: ${{ steps.setup.outputs.deployer }}
+  deployer-keypair:
+    description: "Deployer keypair as a JSON byte array"
+    value: ${{ steps.setup.outputs.deployer-keypair }}
+  deployer-keypair-file:
+    description: "Path to the deployer keypair file"
+    value: ${{ steps.setup.outputs.deployer-keypair-file }}
+  approver-keypair-file:
+    description: "Path to the keypair of the multisig member that votes and executes"
+    value: ${{ steps.setup.outputs.approver-keypair-file }}
+  program-id:
+    description: "Fresh program address"
+    value: ${{ steps.setup.outputs.program-id }}
+  program-keypair:
+    description: "Program address keypair as a JSON byte array"
+    value: ${{ steps.setup.outputs.program-keypair }}
+  multisig:
+    description: "Squads multisig address"
+    value: ${{ steps.setup.outputs.multisig }}
+  vault:
+    description: "Squads vault 0 address"
+    value: ${{ steps.setup.outputs.vault }}
+  fixture-v2:
+    description: "Path to the v2 fixture program to upgrade to"
+    value: ${{ steps.fixtures.outputs.v2 }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Install surfpool
+      shell: bash
+      env:
+        SURFPOOL_VERSION: ${{ inputs.surfpool-version }}
+        SURFPOOL_SHA256: ${{ inputs.surfpool-sha256 }}
+      run: |
+        set -euo pipefail
+        archive="$RUNNER_TEMP/surfpool-linux-x64.tar.gz"
+        curl -fsSL -o "$archive" "https://github.com/solana-foundation/surfpool/releases/download/${SURFPOOL_VERSION}/surfpool-linux-x64.tar.gz"
+        echo "$SURFPOOL_SHA256  $archive" | sha256sum --check
+        mkdir -p "$RUNNER_TEMP/surfpool"
+        tar -xzf "$archive" -C "$RUNNER_TEMP/surfpool" surfpool
+        echo "$RUNNER_TEMP/surfpool" >> "$GITHUB_PATH"
+
+    - name: Start surfnet
+      shell: bash
+      working-directory: ${{ runner.temp }}
+      run: |
+        set -euo pipefail
+        nohup surfpool start --ci --no-deploy --airdrop-amount 0 > surfpool.log 2>&1 &
+        nohup node "$GITHUB_ACTION_PATH/../rpc-shim.mjs" 8999 http://127.0.0.1:8899 > rpc-shim.log 2>&1 &
+        for _ in $(seq 1 60); do
+          if curl -fsS -X POST -H 'content-type: application/json' \
+            -d '{"jsonrpc":"2.0","id":1,"method":"getHealth"}' http://127.0.0.1:8999 | grep -q '"ok"'; then
+            exit 0
+          fi
+          sleep 1
+        done
+        cat surfpool.log rpc-shim.log
+        exit 1
+
+    - name: Install harness dependencies
+      shell: bash
+      working-directory: ${{ github.action_path }}/..
+      run: npm ci --ignore-scripts
+
+    - name: Create keypairs and multisig
+      id: setup
+      shell: bash
+      run: node "$GITHUB_ACTION_PATH/../harness.mjs" setup http://127.0.0.1:8899 "$RUNNER_TEMP/e2e-keys" >> "$GITHUB_OUTPUT"
+
+    # The fixture programs are mainnet programs the surfnet forks on demand:
+    # SPL Memo as v1 and the larger Associated Token Account program as v2, so
+    # the upgrade has to extend the program account.
+    - name: Place fixture programs
+      id: fixtures
+      shell: bash
+      env:
+        PROGRAM: ${{ inputs.program }}
+      run: |
+        set -euo pipefail
+        mkdir -p "$RUNNER_TEMP/e2e-fixtures" target/deploy
+        solana program dump -u http://127.0.0.1:8899 MemoSq4gqABAXKb96qnH8TysNcWxMyWCqXgDLGmfcHr "$RUNNER_TEMP/e2e-fixtures/v1.so"
+        solana program dump -u http://127.0.0.1:8899 ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL "$RUNNER_TEMP/e2e-fixtures/v2.so"
+        cp "$RUNNER_TEMP/e2e-fixtures/v1.so" "target/deploy/$PROGRAM.so"
+        echo "v2=$RUNNER_TEMP/e2e-fixtures/v2.so" >> "$GITHUB_OUTPUT"

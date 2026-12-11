@@ -1,0 +1,13 @@
+{
+  "name": "github-actions-e2e",
+  "description": "Harness for the surfpool end-to-end tests of the release actions",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@solana/web3.js": "1.98.4",
+    "@sqds/multisig": "2.1.4"
+  }
+}

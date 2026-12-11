@@ -97,6 +97,6 @@ jobs:
           path: .solana-foundation-github-actions
           persist-credentials: false
 
-      - uses: ./.solana-foundation-github-actions/cu-benchmark
+      - uses: ./.solana-foundation-github-actions/actions/cu-benchmark
         with:
           report-path: ${{ inputs.report-path }}

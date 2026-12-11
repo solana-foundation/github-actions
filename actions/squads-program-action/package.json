@@ -5,11 +5,11 @@
   "author": "",
   "type": "module",
   "private": true,
-  "homepage": "https://github.com/solana-foundation/github-actions/tree/main/squads-program-action",
+  "homepage": "https://github.com/solana-foundation/github-actions/tree/main/actions/squads-program-action",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/solana-foundation/github-actions.git",
-    "directory": "squads-program-action"
+    "directory": "actions/squads-program-action"
   },
   "bugs": {
     "url": "https://github.com/solana-foundation/github-actions/issues"

@@ -8,17 +8,17 @@
       "extra-files": [
         {
           "type": "json",
-          "path": "squads-program-action/package.json",
+          "path": "actions/squads-program-action/package.json",
           "jsonpath": "$.version"
         },
         {
           "type": "json",
-          "path": "squads-program-action/package-lock.json",
+          "path": "actions/squads-program-action/package-lock.json",
           "jsonpath": "$.version"
         },
         {
           "type": "json",
-          "path": "squads-program-action/package-lock.json",
+          "path": "actions/squads-program-action/package-lock.json",
           "jsonpath": "$.packages[''].version"
         }
       ]

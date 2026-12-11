@@ -9,26 +9,26 @@ on:
   pull_request:
     paths:
       - "e2e/**"
-      - "metadata-upload/**"
-      - "program-upgrade/**"
-      - "setup-all/**"
-      - "squads-program-action/action.yml"
-      - "squads-program-action/dist/**"
-      - "write-metadata-buffer/**"
-      - "write-program-buffer/**"
+      - "actions/metadata-upload/**"
+      - "actions/program-upgrade/**"
+      - "actions/setup-all/**"
+      - "actions/squads-program-action/action.yml"
+      - "actions/squads-program-action/dist/**"
+      - "actions/write-metadata-buffer/**"
+      - "actions/write-program-buffer/**"
       - ".github/workflows/e2e.yml"
   push:
     branches:
       - main
     paths:
       - "e2e/**"
-      - "metadata-upload/**"
-      - "program-upgrade/**"
-      - "setup-all/**"
-      - "squads-program-action/action.yml"
-      - "squads-program-action/dist/**"
-      - "write-metadata-buffer/**"
-      - "write-program-buffer/**"
+      - "actions/metadata-upload/**"
+      - "actions/program-upgrade/**"
+      - "actions/setup-all/**"
+      - "actions/squads-program-action/action.yml"
+      - "actions/squads-program-action/dist/**"
+      - "actions/write-metadata-buffer/**"
+      - "actions/write-program-buffer/**"
       - ".github/workflows/e2e.yml"
   workflow_dispatch:
 
@@ -54,7 +54,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: ./setup-all
+      - uses: ./actions/setup-all
         with:
           solana_version: ${{ env.SOLANA_VERSION }}
           node_version: 24
@@ -65,7 +65,7 @@ jobs:
           program: ${{ env.PROGRAM }}
 
       - name: Deploy v1
-        uses: ./program-upgrade
+        uses: ./actions/program-upgrade
         with:
           program-id: ${{ steps.net.outputs.program-id }}
           program: ${{ env.PROGRAM }}
@@ -90,7 +90,7 @@ jobs:
 
       - name: Write program buffer
         id: program-buffer
-        uses: ./write-program-buffer
+        uses: ./actions/write-program-buffer
         with:
           program-id: ${{ steps.net.outputs.program-id }}
           program: ${{ env.PROGRAM }}
@@ -100,7 +100,7 @@ jobs:
 
       - name: Write metadata buffer
         id: metadata-buffer
-        uses: ./write-metadata-buffer
+        uses: ./actions/write-metadata-buffer
         with:
           idl-path: ${{ env.IDL_PATH }}
           rpc-url: ${{ steps.net.outputs.rpc-url }}
@@ -110,7 +110,7 @@ jobs:
 
       - name: Export the Squads transaction
         id: export
-        uses: ./squads-program-action
+        uses: ./actions/squads-program-action
         with:
           rpc: ${{ steps.net.outputs.kit-rpc-url }}
           program: ${{ steps.net.outputs.program-id }}
@@ -129,7 +129,7 @@ jobs:
           fi
 
       - name: Create the Squads vault transaction
-        uses: ./squads-program-action
+        uses: ./actions/squads-program-action
         with:
           rpc: ${{ steps.net.outputs.kit-rpc-url }}
           program: ${{ steps.net.outputs.program-id }}
@@ -172,7 +172,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: ./setup-all
+      - uses: ./actions/setup-all
         with:
           solana_version: ${{ env.SOLANA_VERSION }}
           node_version: 24
@@ -183,7 +183,7 @@ jobs:
           program: ${{ env.PROGRAM }}
 
       - name: Deploy v1
-        uses: ./program-upgrade
+        uses: ./actions/program-upgrade
         with:
           program-id: ${{ steps.net.outputs.program-id }}
           program: ${{ env.PROGRAM }}
@@ -199,7 +199,7 @@ jobs:
 
       - name: Write program buffer
         id: program-buffer
-        uses: ./write-program-buffer
+        uses: ./actions/write-program-buffer
         with:
           program-id: ${{ steps.net.outputs.program-id }}
           program: ${{ env.PROGRAM }}
@@ -208,7 +208,7 @@ jobs:
           buffer-authority-address: ${{ steps.net.outputs.deployer }}
 
       - name: Upgrade to v2
-        uses: ./program-upgrade
+        uses: ./actions/program-upgrade
         with:
           program-id: ${{ steps.net.outputs.program-id }}
           program: ${{ env.PROGRAM }}
@@ -217,7 +217,7 @@ jobs:
           keypair: ${{ steps.net.outputs.deployer-keypair }}
 
       - name: Upload metadata
-        uses: ./metadata-upload
+        uses: ./actions/metadata-upload
         with:
           program-id: ${{ steps.net.outputs.program-id }}
           idl-path: ${{ env.IDL_PATH }}

@@ -9,21 +9,35 @@ branding:
 
 # Define your inputs here.
 inputs:
+  mode:
+    description:
+      "upgrade creates a program upgrade transaction. close-buffer creates a
+      transaction that closes buffer, idl-buffer and metadata-buffer, whichever
+      are set, and returns their rent to the vault (or recipient)."
+    required: false
+    default: "upgrade"
   rpc:
     description: "RPC URL for Solana"
     required: true
   program:
-    description: "Program ID to upgrade"
-    required: true
+    description: "Program ID to upgrade. Required in upgrade mode."
+    required: false
   buffer:
-    description: "Buffer containing the new program"
-    required: true
+    description:
+      "Buffer containing the new program. Required in upgrade mode; in
+      close-buffer mode, a program buffer to close."
+    required: false
   idl-buffer:
     description: "Buffer containing the new Anchor IDL"
     required: false
   metadata-buffer:
     description: "Buffer containing the new IDL for the program-metadata program
       (alternative to idl-buffer for non-Anchor programs)"
+    required: false
+  recipient:
+    description:
+      "close-buffer mode only: account that receives the closed buffers' rent.
+      Defaults to the Squads vault."
     required: false
   multisig:
     description: "Squads multisig address"
@@ -49,8 +63,9 @@ inputs:
   export:
     description:
       "Export the combined transaction instead of creating the Squads vault
-      transaction. No keypair or Squads membership needed; import the output
-      into the Squads transaction builder to create the proposal."
+      transaction (and, in close-buffer mode, its proposal). No keypair or
+      Squads membership needed; import the output into the Squads transaction
+      builder to create the proposal."
     required: false
     default: "false"
   export-encoding:

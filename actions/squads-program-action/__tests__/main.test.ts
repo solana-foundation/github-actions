@@ -14,11 +14,13 @@ jest.unstable_mockModule('../src/squad-upgrade.js', () => ({
   main: mockSquadUpgrade
 }))
 
-// Mock the core module
-jest.unstable_mockModule('@actions/core', () => ({
-  getInput: jest.fn(),
-  setFailed: jest.fn()
+const mockCloseBuffers = jest.fn()
+jest.unstable_mockModule('../src/close-buffer.js', () => ({
+  closeBuffers: mockCloseBuffers
 }))
+
+// Mock the core module
+jest.unstable_mockModule('@actions/core', () => core)
 
 // The module being tested should be imported dynamically. This ensures that the
 // mocks are used in place of any actual dependencies.
@@ -51,5 +53,29 @@ describe('main.ts', () => {
     mockSquadUpgrade.mockImplementation(() => Promise.resolve())
     await run()
     expect(mockSquadUpgrade).toHaveBeenCalled()
+  })
+
+  it('closes the buffers that are set in close-buffer mode', async () => {
+    const inputs: Record<string, string> = {
+      mode: 'close-buffer',
+      rpc: 'https://api.devnet.solana.com',
+      buffer: 'Buff1111111111111111111111111111111111111',
+      'metadata-buffer': 'Meta1111111111111111111111111111111111111',
+      multisig: 'Msig1111111111111111111111111111111111111',
+      export: 'true'
+    }
+    core.getInput.mockImplementation((name: string) => inputs[name] ?? '')
+    mockCloseBuffers.mockImplementation(() => Promise.resolve(undefined))
+
+    await run()
+
+    expect(core.setFailed).not.toHaveBeenCalled()
+    expect(mockSquadUpgrade).not.toHaveBeenCalled()
+    expect(mockCloseBuffers).toHaveBeenCalledWith(
+      expect.objectContaining({
+        buffers: [inputs.buffer, inputs['metadata-buffer']],
+        exportOnly: true
+      })
+    )
   })
 })

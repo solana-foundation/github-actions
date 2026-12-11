@@ -7,10 +7,14 @@ import json from '@rollup/plugin-json'
 import replace from '@rollup/plugin-replace'
 
 const config = {
-  input: 'src/index.ts',
+  // dist/index.js runs the action; dist/cli.js is the close-buffer command
+  // line. Both are committed so the CLI runs from a clone without installing.
+  input: { index: 'src/index.ts', cli: 'src/cli.ts' },
   output: {
     esModule: true,
-    file: 'dist/index.js',
+    dir: 'dist',
+    entryFileNames: '[name].js',
+    chunkFileNames: '[name].js',
     format: 'es',
     // The runner doesn't enable source maps, so they would only add weight to
     // the committed bundle.

@@ -109,6 +109,10 @@ There are three examples:
 - [Native Program](https://github.com/Woody4618/native-solana-github-action-example)
 - [Anchor Program using Squads](https://github.com/Woody4618/workflow-tutorial) 
 
+### How the workflows load the actions
+
+`reusable-build.yaml`, `test.yaml` and `cu-benchmark.yml` check this repository out into `.solana-foundation-github-actions/` inside your workspace, at the same commit as the workflow you pinned, and run the actions from there. A workflow and the actions it runs therefore always come from one commit. Do not commit that directory or run tools over it.
+
 ### Required Secrets for specific actions
 
 Some of the options of the build workflow require you to add secrets to your repository:

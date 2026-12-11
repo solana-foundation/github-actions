@@ -91,9 +91,17 @@ runs:
           exit 1
         fi
 
+    # A local `uses:` path resolves in the caller's checkout, so the sibling
+    # actions downloaded with this one are linked into it.
+    - name: Link sibling actions
+      shell: bash
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+      run: ln -sfn "$ACTION_PATH/.." "$GITHUB_WORKSPACE/.solana-foundation-github-actions"
+
     - name: Write program buffer
       id: write-program-buffer
-      uses: solana-foundation/github-actions/write-program-buffer@e15ede4246abd98badb4701d34394865e382a2de
+      uses: ./.solana-foundation-github-actions/write-program-buffer
       with:
         program-id: ${{ inputs.program-id }}
         program: ${{ inputs.program }}
@@ -109,77 +117,21 @@ runs:
     - name: Write metadata buffer
       id: write-metadata-buffer
       if: inputs.metadata-path != ''
-      uses: solana-foundation/github-actions/write-metadata-buffer@e15ede4246abd98badb4701d34394865e382a2de
+      uses: ./.solana-foundation-github-actions/write-metadata-buffer
       with:
         idl-path: ${{ inputs.metadata-path }}
         rpc-url: ${{ inputs.rpc-url }}
         keypair: ${{ inputs.keypair }}
         buffer-authority: ${{ inputs.squads-vault }}
+        program-id: ${{ inputs.program-id }}
+        seed: ${{ inputs.metadata-seed }}
+        prefund-account: ${{ inputs.prefund-metadata-account }}
         priority-fees: ${{ inputs.priority-fee }}
-
-    # Prefund in this action (not the nested pin) so it works before write-metadata-buffer
-    # is re-pinned to a revision that includes prefund. Safe no-op if already funded.
-    - name: Prefund metadata account rent
-      if: inputs.metadata-path != '' && inputs.prefund-metadata-account == 'true' && steps.write-metadata-buffer.outputs.buffer != ''
-      shell: bash
-      run: |
-        set -euo pipefail
-        echo "$DEPLOY_KEYPAIR" > ./deploy-keypair.json && chmod 600 ./deploy-keypair.json
-        BUFFER="${{ steps.write-metadata-buffer.outputs.buffer }}"
-        RPC="${{ inputs.rpc-url }}"
-        echo "Pre-funding metadata PDA rent from payer (avoids Squads vault SystemProgram.transfer)..."
-
-        # Canonical program-metadata PDA = findPDA([program, seed padded to 16 bytes], ProgM6...)
-        SEED_HEX=$(printf '%s' "${{ inputs.metadata-seed }}" | od -An -tx1 | tr -d ' \n' | awk '{ s=$0; while (length(s) < 32) s=s"0"; print s }')
-        PDA=$(solana find-program-derived-address ProgM6JCCvbYkfKqJYHePx4xxSUSqJp7rh8Lyv7nk7S \
-          "pubkey:${{ inputs.program-id }}" "hex:$SEED_HEX")
-        if [ -z "$PDA" ]; then
-          echo "Error: failed to derive metadata PDA"
-          exit 1
-        fi
-
-        BUFFER_LEN=$(solana account "$BUFFER" -u "$RPC" --output json | jq -r '.account.space')
-        if ! [[ "$BUFFER_LEN" =~ ^[0-9]+$ ]]; then
-          echo "Error: could not read buffer account size for $BUFFER (got: $BUFFER_LEN)"
-          exit 1
-        fi
-
-        REQUIRED=$(solana rent "$BUFFER_LEN" --lamports -u "$RPC" | grep -oE '[0-9]+' | head -1)
-        if ! [[ "$REQUIRED" =~ ^[0-9]+$ ]]; then
-          echo "Error: could not calculate rent for $BUFFER_LEN bytes (got: $REQUIRED)"
-          exit 1
-        fi
-
-        CURRENT=$(solana balance "$PDA" -u "$RPC" --lamports 2>/dev/null | awk '{print $1}' || true)
-        CURRENT=${CURRENT:-0}
-        if ! [[ "$CURRENT" =~ ^[0-9]+$ ]]; then
-          CURRENT=0
-        fi
-        SHORTFALL=$((REQUIRED - CURRENT))
-
-        echo "Metadata PDA: $PDA"
-        echo "Target size: $BUFFER_LEN bytes, required: $REQUIRED, current: $CURRENT, shortfall: $SHORTFALL"
-
-        if [ "$SHORTFALL" -gt 0 ]; then
-          AMOUNT_SOL=$(awk "BEGIN { printf \"%.9f\", $SHORTFALL / 1000000000 }")
-          solana transfer "$PDA" "$AMOUNT_SOL" \
-            --from ./deploy-keypair.json \
-            --keypair ./deploy-keypair.json \
-            --url "$RPC" \
-            --allow-unfunded-recipient
-          echo "Pre-funded $SHORTFALL lamports ($AMOUNT_SOL SOL) -> $PDA"
-        else
-          echo "Account already has enough lamports; skipping transfer"
-        fi
-
-        rm -f ./deploy-keypair.json
-      env:
-        DEPLOY_KEYPAIR: ${{ inputs.keypair }}
 
     - name: Export verify PDA transaction
       id: export-verify-pda
       if: inputs.export-verify-pda == 'true'
-      uses: solana-foundation/github-actions/verify-build@15e43c56b2ad2047dde732d807082570de2b8486
+      uses: ./.solana-foundation-github-actions/verify-build
       with:
         program-id: ${{ inputs.program-id }}
         program: ${{ inputs.program }}
@@ -190,6 +142,12 @@ runs:
         network: ${{ inputs.network }}
         use-squads: "true"
         vault-address: ${{ inputs.squads-vault }}
+        export-encoding: base64
+
+    - name: Unlink sibling actions
+      if: always()
+      shell: bash
+      run: rm -f "$GITHUB_WORKSPACE/.solana-foundation-github-actions"
 
     - name: Write summary
       shell: bash

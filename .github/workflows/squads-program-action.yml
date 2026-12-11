@@ -7,12 +7,22 @@ on:
     paths:
       - "actions/squads-program-action/**"
       - ".github/workflows/squads-program-action.yml"
+      - ".markdown-lint.yml"
+      - ".node-version"
+      - ".prettierignore"
+      - ".prettierrc.yml"
+      - ".yaml-lint.yml"
   push:
     branches:
       - main
     paths:
       - "actions/squads-program-action/**"
       - ".github/workflows/squads-program-action.yml"
+      - ".markdown-lint.yml"
+      - ".node-version"
+      - ".prettierignore"
+      - ".prettierrc.yml"
+      - ".yaml-lint.yml"
 
 permissions:
   contents: read
@@ -37,7 +47,7 @@ jobs:
 
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
-          node-version-file: actions/squads-program-action/.node-version
+          node-version-file: .node-version
           cache: npm
           cache-dependency-path: actions/squads-program-action/package-lock.json
 
@@ -64,7 +74,7 @@ jobs:
 
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
-          node-version-file: actions/squads-program-action/.node-version
+          node-version-file: .node-version
           cache: npm
           cache-dependency-path: actions/squads-program-action/package-lock.json
 
@@ -114,12 +124,18 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-          sparse-checkout: /actions/squads-program-action/
+          sparse-checkout: |
+            /actions/squads-program-action/
+            /.markdown-lint.yml
+            /.node-version
+            /.prettierignore
+            /.prettierrc.yml
+            /.yaml-lint.yml
           sparse-checkout-cone-mode: false
 
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
-          node-version-file: actions/squads-program-action/.node-version
+          node-version-file: .node-version
           cache: npm
           cache-dependency-path: actions/squads-program-action/package-lock.json
 
@@ -134,7 +150,7 @@ jobs:
           FILTER_REGEX_INCLUDE: actions/squads-program-action/
           FILTER_REGEX_EXCLUDE: actions/squads-program-action/dist/
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          LINTER_RULES_PATH: actions/squads-program-action
+          LINTER_RULES_PATH: .
           VALIDATE_ALL_CODEBASE: true
           VALIDATE_BIOME_FORMAT: false
           VALIDATE_BIOME_LINT: false
@@ -142,8 +158,8 @@ jobs:
           VALIDATE_JSCPD: false
           VALIDATE_TYPESCRIPT_ES: false
           VALIDATE_JSON: false
-          # The test job checks formatting with the action's own
-          # .prettierignore, which super-linter does not read.
+          # The test job checks formatting with the repo's .prettierignore,
+          # which super-linter does not read.
           VALIDATE_JAVASCRIPT_PRETTIER: false
           VALIDATE_JSON_PRETTIER: false
           VALIDATE_MARKDOWN_PRETTIER: false

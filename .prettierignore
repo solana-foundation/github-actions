@@ -1,8 +1,14 @@
-.anchor
-.DS_Store
-target
-node_modules
-dist
-build
-test-ledger
-actions/squads-program-action
+# Build output and dependencies
+dist/
+coverage/
+node_modules/
+target/
+.anchor/
+test-ledger/
+
+# Generated code
+actions/squads-program-action/src/generated/
+
+# Written by release-please, or kept as historical record
+CHANGELOG.md
+docs/history/

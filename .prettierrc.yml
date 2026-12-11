@@ -11,6 +11,12 @@ trailingComma: none
 bracketSpacing: true
 bracketSameLine: true
 arrowParens: always
-proseWrap: always
+proseWrap: preserve
 htmlWhitespaceSensitivity: css
 endOfLine: lf
+
+overrides:
+  # Workflows, actions and their docs use double quotes.
+  - files: ["*.yml", "*.yaml", "*.md"]
+    options:
+      singleQuote: false

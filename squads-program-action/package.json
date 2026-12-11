@@ -1,7 +1,7 @@
 {
   "name": "squads-program-action",
   "description": "GitHub Action that creates Squads multisig transactions for Solana program upgrades",
-  "version": "1.0.0",
+  "version": "0.5.2",
   "author": "",
   "type": "module",
   "private": true,

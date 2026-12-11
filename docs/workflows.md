@@ -7,17 +7,17 @@ For the workflow you just need to set `use-squads` to true and add the needed se
 
 ### Migrating from github-workflows
 
-The workflows moved from `solana-foundation/github-workflows` into this repository in v1.0.0. The old repository keeps serving its tags up to v0.7.1 and gets no new releases. Update your workflow references:
+The workflows moved from `solana-foundation/github-workflows` into this repository. The old repository keeps serving its tags up to v0.7.1 and gets no new releases. Update your workflow references:
 
 ```yaml
 # Before
-uses: solana-foundation/github-actions/.github/workflows/reusable-build.yaml@v1.0.0
+uses: solana-foundation/github-actions/.github/workflows/reusable-build.yaml@<release-tag-or-commit-sha>
 
 # After
-uses: solana-foundation/github-actions/.github/workflows/reusable-build.yaml@v1.0.0
+uses: solana-foundation/github-actions/.github/workflows/reusable-build.yaml@<release-tag-or-commit-sha>
 ```
 
-The Squads action moved the same way, from `solana-foundation/squads-program-action@v0.5.2` to `solana-foundation/github-actions/squads-program-action@v1.0.0`. References to `solana-developers/*` need the same update.
+The Squads action moved the same way, from `solana-foundation/squads-program-action@v0.5.2` to `solana-foundation/github-actions/squads-program-action@<release-tag-or-commit-sha>`. References to `solana-developers/*` need the same update.
 
 ### Features
 
@@ -52,7 +52,7 @@ on:
 
 jobs:
   build:
-    uses: solana-foundation/github-actions/.github/workflows/reusable-build.yaml@v1.0.0
+    uses: solana-foundation/github-actions/.github/workflows/reusable-build.yaml@<release-tag-or-commit-sha>
     with:
       program: "hello_world"
       program-id: "YOUR_PROGRAM_ID"
@@ -84,7 +84,7 @@ on:
 
 jobs:
   build:
-    uses: solana-foundation/github-actions/.github/workflows/reusable-build.yaml@v1.0.0
+    uses: solana-foundation/github-actions/.github/workflows/reusable-build.yaml@<release-tag-or-commit-sha>
     with:
       program: "transaction_example"
       program-id: "YOUR_PROGRAM_ID"
@@ -156,7 +156,7 @@ on:
 
 jobs:
   test:
-    uses: solana-foundation/github-actions/.github/workflows/test.yaml@v1.0.0
+    uses: solana-foundation/github-actions/.github/workflows/test.yaml@<release-tag-or-commit-sha>
     with:
       program: ${{ 'transaction_example' }}
 ```
@@ -223,7 +223,7 @@ concurrency:
 
 jobs:
   audit-fix:
-    uses: solana-foundation/github-actions/.github/workflows/audit-fix.yml@v1.0.0
+    uses: solana-foundation/github-actions/.github/workflows/audit-fix.yml@<release-tag-or-commit-sha>
 ```
 
 Optional inputs:
@@ -259,7 +259,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-    uses: solana-foundation/github-actions/.github/workflows/cu-benchmark.yml@<release commit SHA> # v1.0.0
+    uses: solana-foundation/github-actions/.github/workflows/cu-benchmark.yml@<release commit SHA>
     with:
       report-path: tests/integration-tests/cu_report.md
 ```
@@ -308,7 +308,7 @@ concurrency:
 
 jobs:
   pr-hygiene:
-    uses: solana-foundation/github-actions/.github/workflows/pr-hygiene.yml@v1.0.0
+    uses: solana-foundation/github-actions/.github/workflows/pr-hygiene.yml@<release-tag-or-commit-sha>
 ```
 
 Every check runs by default. Turn one off with its input:
@@ -316,7 +316,7 @@ Every check runs by default. Turn one off with its input:
 ```yaml
 jobs:
   pr-hygiene:
-    uses: solana-foundation/github-actions/.github/workflows/pr-hygiene.yml@v1.0.0
+    uses: solana-foundation/github-actions/.github/workflows/pr-hygiene.yml@<release-tag-or-commit-sha>
     with:
       attribution: false
 ```

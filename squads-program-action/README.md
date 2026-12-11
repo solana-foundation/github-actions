@@ -23,7 +23,7 @@ build, upload, and verify steps.
 ## Usage
 
 ```yaml
-- uses: solana-foundation/github-actions/squads-program-action@v1.0.0
+- uses: solana-foundation/github-actions/squads-program-action@<release-tag-or-commit-sha>
   with:
     # Required: RPC URL for Solana
     rpc: ${{ secrets.RPC_URL }}
@@ -91,7 +91,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: solana-foundation/github-actions/squads-program-action@v1.0.0
+      - uses: solana-foundation/github-actions/squads-program-action@<release-tag-or-commit-sha>
         with:
           rpc: ${{ secrets.RPC_URL }}
           program: BhV84MZrRnEvtWLdWMRJGJr1GbusxfVMHAwc3pq92g4z
@@ -124,7 +124,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: solana-foundation/github-actions/write-metadata-buffer@v1.0.0
+      - uses: solana-foundation/github-actions/write-metadata-buffer@<release-tag-or-commit-sha>
         id: metadata-buffer
         with:
           idl-path: ./target/idl/my_program.json
@@ -132,7 +132,7 @@ jobs:
           keypair: ${{ secrets.DEPLOYER_KEYPAIR }}
           buffer-authority: ${{ secrets.SQUADS_VAULT }}
 
-      - uses: solana-foundation/github-actions/squads-program-action@v1.0.0
+      - uses: solana-foundation/github-actions/squads-program-action@<release-tag-or-commit-sha>
         with:
           rpc: ${{ secrets.RPC_URL }}
           program: BhV84MZrRnEvtWLdWMRJGJr1GbusxfVMHAwc3pq92g4z
@@ -153,7 +153,7 @@ multisig member imports the output into the
 import, one approval.
 
 ```yaml
-- uses: solana-foundation/github-actions/squads-program-action@v1.0.0
+- uses: solana-foundation/github-actions/squads-program-action@<release-tag-or-commit-sha>
   id: export-squads-tx
   with:
     rpc: ${{ secrets.RPC_URL }}

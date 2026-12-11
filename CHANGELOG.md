@@ -11,12 +11,12 @@ Earlier releases, from when the three lived in separate repositories:
 - Reusable workflows up to v0.7.1: [docs/history/github-workflows-CHANGELOG.md](docs/history/github-workflows-CHANGELOG.md)
 - Squads action up to v0.5.2: [docs/history/squads-program-action-CHANGELOG.md](docs/history/squads-program-action-CHANGELOG.md)
 
-## [1.0.0] - 2026-12-11
+## [Unreleased]
 
 ### Changed
 
-- **Breaking:** the reusable workflows moved here from `solana-foundation/github-workflows`. Reference them as `solana-foundation/github-actions/.github/workflows/<file>@v1.0.0`
-- **Breaking:** the Squads action moved here from `solana-foundation/squads-program-action`. Reference it as `solana-foundation/github-actions/squads-program-action@v1.0.0`. There is no floating `v0` or `v1` tag
+- **Breaking:** the reusable workflows moved here from `solana-foundation/github-workflows`. Reference them as `solana-foundation/github-actions/.github/workflows/<file>@<ref>`
+- **Breaking:** the Squads action moved here from `solana-foundation/squads-program-action`. Reference it as `solana-foundation/github-actions/squads-program-action@<ref>`. There is no floating `v0` or `v1` tag
 - **Breaking:** the Squads action runs on Node 24 and needs a runner that supports `node24`
 - `reusable-build.yaml`, `test.yaml` and `cu-benchmark.yml` run the actions from this repository at the workflow's own commit, checked out into `.solana-foundation-github-actions/` in the caller's workspace, instead of a pinned earlier release
 - `prepare-squads-release` runs the `write-program-buffer`, `write-metadata-buffer` and `verify-build` released with it instead of older pinned commits. With `export-verify-pda`, it now also writes the payer's verify PDA and queues the remote verification job, as `reusable-build.yaml` does

@@ -4,11 +4,17 @@ on:
   pull_request:
     branches:
       - main
+    paths:
+      - "squads-program-action/**"
+      - ".github/workflows/codeql.yml"
   push:
     branches:
       - main
+    paths:
+      - "squads-program-action/**"
+      - ".github/workflows/codeql.yml"
   schedule:
-    - cron: '31 7 * * 3'
+    - cron: "31 7 * * 3"
 
 permissions:
   actions: read
@@ -20,6 +26,7 @@ jobs:
   analyze:
     name: Analyze
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     strategy:
       fail-fast: false
@@ -28,23 +35,18 @@ jobs:
           - TypeScript
 
     steps:
-      - name: Checkout
-        id: checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Initialize CodeQL
-        id: initialize
         uses: github/codeql-action/init@9418214df1f2c4b8128c770156c409013b07d6b9 # v3.39.3
         with:
           languages: ${{ matrix.language }}
-          source-root: src
+          source-root: squads-program-action/src
 
       - name: Autobuild
-        id: autobuild
         uses: github/codeql-action/autobuild@9418214df1f2c4b8128c770156c409013b07d6b9 # v3.39.3
 
       - name: Perform CodeQL Analysis
-        id: analyze
         uses: github/codeql-action/analyze@9418214df1f2c4b8128c770156c409013b07d6b9 # v3.39.3

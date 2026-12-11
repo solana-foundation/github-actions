@@ -1,17 +1,18 @@
 {
-  "name": "typescript-action",
-  "description": "GitHub Actions TypeScript template",
+  "name": "squads-program-action",
+  "description": "GitHub Action that creates Squads multisig transactions for Solana program upgrades",
   "version": "0.5.2",
   "author": "",
   "type": "module",
   "private": true,
-  "homepage": "https://github.com/actions/typescript-action",
+  "homepage": "https://github.com/solana-foundation/github-actions/tree/main/squads-program-action",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/actions/typescript-action.git"
+    "url": "git+https://github.com/solana-foundation/github-actions.git",
+    "directory": "squads-program-action"
   },
   "bugs": {
-    "url": "https://github.com/actions/typescript-action/issues"
+    "url": "https://github.com/solana-foundation/github-actions/issues"
   },
   "keywords": [
     "actions"

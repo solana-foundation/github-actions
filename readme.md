@@ -3,6 +3,16 @@
 This repository provides GitHub Actions for managing Solana program deployments and verification.
 It is highly recommended to use the squads integration for program deployments.
 
+### What is in this repository
+
+| Path | What it is | Docs |
+| --- | --- | --- |
+| `<action>/action.yaml` | Composite actions for building, verifying, deploying and publishing | This file |
+| `.github/workflows/` | Reusable workflows that combine the actions | [docs/workflows.md](docs/workflows.md) |
+| `squads-program-action/` | Action that creates the Squads multisig upgrade transaction | [squads-program-action/README.md](squads-program-action/README.md) |
+
+The reusable workflows and the Squads action used to live in `solana-foundation/github-workflows` and `solana-foundation/squads-program-action`. Those repositories keep serving their existing tags, and new releases are published from this one.
+
 > **Repository location:** This repo lives at [`solana-foundation/github-actions`](https://github.com/solana-foundation/github-actions). If you still reference `solana-developers/github-actions` in a workflow, update the `uses:` path to `solana-foundation/github-actions` (tags and commit SHAs stay the same). GitHub redirects the old URL after a transfer, but explicit updates are recommended.
 
 ### Features
@@ -18,7 +28,7 @@ It is highly recommended to use the squads integration for program deployments.
 
 ### How to use
 
-The easiest way to use the github actions is using one of the [reusable workflows](https://github.com/solana-foundation/github-workflows).
+The easiest way to use the github actions is using one of the [reusable workflows](docs/workflows.md).
 You can also follow this [Video Walkthrough](https://youtu.be/h-ngRgWW_IM)
 
 There are three examples:

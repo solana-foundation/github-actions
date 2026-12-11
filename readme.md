@@ -434,7 +434,7 @@ npx ts-node scripts/squad-closebuffer.ts \
 
 The actions, the reusable workflows and the Squads action share one version and one tag. [CHANGELOG.md](CHANGELOG.md) lists what changed in each release.
 
-[release-please](https://github.com/googleapis/release-please) keeps a release pull request open against `main`. It derives the next version and the changelog from the [Conventional Commits](https://www.conventionalcommits.org) merged since the last release, and sets `version` in `squads-program-action/package.json` and `package-lock.json`. Pull requests are squash-merged, so the pull request title is the commit it reads: `fix:` is a patch, `feat:` a minor, and `feat!:` or a `BREAKING CHANGE:` footer a major release.
+[release-please](https://github.com/googleapis/release-please) keeps a release pull request open against `main`. It derives the next version and the changelog from the [Conventional Commits](https://www.conventionalcommits.org) merged since the last release, and sets `version` in `squads-program-action/package.json` and `package-lock.json`. Pull requests are squash-merged, so the pull request title is the commit it reads: `fix:` is a patch, `feat:` a minor, and `feat!:` or a `BREAKING CHANGE:` footer a major release. The `PR Title` workflow fails a pull request whose title does not follow that format.
 
 Merge the release pull request to release. release-please then creates the `vX.Y.Z` tag and the GitHub release.
 

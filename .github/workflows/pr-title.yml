@@ -1,0 +1,36 @@
+name: PR Title
+
+on:
+  pull_request:
+    branches:
+      - main
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+concurrency:
+  group: pr-title-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  conventional-commit:
+    name: Conventional commit title
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Pull requests are squash-merged, so the title becomes the commit that
+      # release-please reads to pick the next version and write the changelog.
+      - name: Check the pull request title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          pattern='^(feat|fix|docs|chore|ci|refactor|perf|test|build|style|revert)(\([A-Za-z0-9._/-]+\))?!?: [^ ].*$'
+          if [[ "$TITLE" =~ $pattern ]]; then
+            echo "Title follows Conventional Commits: $TITLE"
+            exit 0
+          fi
+          echo "::error::The pull request title must follow Conventional Commits, for example 'fix(verify-build): handle an empty commit hash' or 'feat!: drop Node 20'."
+          echo "Title: $TITLE"
+          echo "Allowed types: feat, fix, docs, chore, ci, refactor, perf, test, build, style, revert"
+          echo "An optional scope goes in parentheses, and '!' before the colon marks a breaking change."
+          exit 1

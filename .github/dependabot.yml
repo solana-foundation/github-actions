@@ -3,7 +3,7 @@ updates:
   - package-ecosystem: "github-actions"
     directories:
       - "/"
-      - "/*"
+      - "/actions/*"
     schedule:
       interval: "weekly"
     commit-message:
@@ -26,7 +26,7 @@ updates:
       default-days: 7
 
   - package-ecosystem: "npm"
-    directory: "/squads-program-action"
+    directory: "/actions/squads-program-action"
     schedule:
       interval: "weekly"
     commit-message:

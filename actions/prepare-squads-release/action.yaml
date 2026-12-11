@@ -97,11 +97,11 @@ runs:
       shell: bash
       env:
         ACTION_PATH: ${{ github.action_path }}
-      run: ln -sfn "$ACTION_PATH/.." "$GITHUB_WORKSPACE/.solana-foundation-github-actions"
+      run: ln -sfn "$ACTION_PATH/../.." "$GITHUB_WORKSPACE/.solana-foundation-github-actions"
 
     - name: Write program buffer
       id: write-program-buffer
-      uses: ./.solana-foundation-github-actions/write-program-buffer
+      uses: ./.solana-foundation-github-actions/actions/write-program-buffer
       with:
         program-id: ${{ inputs.program-id }}
         program: ${{ inputs.program }}
@@ -117,7 +117,7 @@ runs:
     - name: Write metadata buffer
       id: write-metadata-buffer
       if: inputs.metadata-path != ''
-      uses: ./.solana-foundation-github-actions/write-metadata-buffer
+      uses: ./.solana-foundation-github-actions/actions/write-metadata-buffer
       with:
         idl-path: ${{ inputs.metadata-path }}
         rpc-url: ${{ inputs.rpc-url }}
@@ -131,7 +131,7 @@ runs:
     - name: Export verify PDA transaction
       id: export-verify-pda
       if: inputs.export-verify-pda == 'true'
-      uses: ./.solana-foundation-github-actions/verify-build
+      uses: ./.solana-foundation-github-actions/actions/verify-build
       with:
         program-id: ${{ inputs.program-id }}
         program: ${{ inputs.program }}

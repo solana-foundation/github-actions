@@ -189,11 +189,11 @@ jobs:
             echo "MULTISIG_VAULT=${{ secrets.DEVNET_MULTISIG_VAULT }}" >> $GITHUB_ENV
           fi
 
-      - uses: ./.solana-foundation-github-actions/extract-versions
+      - uses: ./.solana-foundation-github-actions/actions/extract-versions
         if: inputs.override-solana-version == '' || inputs.override-anchor-version == ''
         id: versions
 
-      - uses: ./.solana-foundation-github-actions/setup-all
+      - uses: ./.solana-foundation-github-actions/actions/setup-all
         id: setup
         with:
           solana_version: ${{ inputs.override-solana-version != '' &&
@@ -286,14 +286,14 @@ jobs:
           fi
 
       - name: Build Anchor
-        uses: ./.solana-foundation-github-actions/build-anchor
+        uses: ./.solana-foundation-github-actions/actions/build-anchor
         if: steps.check-anchor.outputs.is_anchor == 'true'
         with:
           program: ${{ env.PROGRAM_NAME }}
           features: ${{ inputs.features }}
 
       - name: Build Verified
-        uses: ./.solana-foundation-github-actions/build-verified
+        uses: ./.solana-foundation-github-actions/actions/build-verified
         id: build-verified
         with:
           program: ${{ env.PROGRAM_NAME }}
@@ -365,7 +365,7 @@ jobs:
           fi
 
       - name: Write Program Buffer
-        uses: ./.solana-foundation-github-actions/write-program-buffer
+        uses: ./.solana-foundation-github-actions/actions/write-program-buffer
         id: program-buffer
         if: inputs.deploy
         with:
@@ -379,7 +379,7 @@ jobs:
           priority-fee: ${{ inputs.priority-fee }}
 
       - name: Write IDL Buffer (Anchor)
-        uses: ./.solana-foundation-github-actions/write-idl-buffer
+        uses: ./.solana-foundation-github-actions/actions/write-idl-buffer
         id: idl-buffer
         if: inputs.upload_idl && !inputs.use-program-metadata-idl
         with:
@@ -391,7 +391,7 @@ jobs:
             env.DEPLOYER_ADDRESS }}
 
       - name: Write Metadata Buffer (Program Metadata)
-        uses: ./.solana-foundation-github-actions/write-metadata-buffer
+        uses: ./.solana-foundation-github-actions/actions/write-metadata-buffer
         id: metadata-buffer
         if: inputs.upload_idl && inputs.use-program-metadata-idl && inputs.use-squads
         with:
@@ -405,7 +405,7 @@ jobs:
           priority-fees: ${{ inputs.priority-fee }}
 
       - name: Program Upgrade
-        uses: ./.solana-foundation-github-actions/program-upgrade
+        uses: ./.solana-foundation-github-actions/actions/program-upgrade
         if: inputs.deploy && inputs.use-squads == false
         with:
           program-id: ${{ env.PROGRAM_ID }}
@@ -416,7 +416,7 @@ jobs:
           program-keypair: ${{ secrets.PROGRAM_ADDRESS_KEYPAIR }}
 
       - name: IDL Upload (Anchor)
-        uses: ./.solana-foundation-github-actions/idl-upload
+        uses: ./.solana-foundation-github-actions/actions/idl-upload
         if:
           inputs.upload_idl && !inputs.use-program-metadata-idl && inputs.use-squads
           == false
@@ -427,7 +427,7 @@ jobs:
           idl-buffer: ${{ steps.idl-buffer.outputs.buffer }}
 
       - name: Metadata Upload (Program Metadata - direct)
-        uses: ./.solana-foundation-github-actions/metadata-upload
+        uses: ./.solana-foundation-github-actions/actions/metadata-upload
         if:
           inputs.upload_idl && inputs.use-program-metadata-idl && inputs.use-squads ==
           false
@@ -440,7 +440,7 @@ jobs:
           priority-fees: ${{ inputs.priority-fee }}
 
       - name: Metadata Upload (Program Metadata - Squads buffer)
-        uses: ./.solana-foundation-github-actions/metadata-upload
+        uses: ./.solana-foundation-github-actions/actions/metadata-upload
         if: inputs.upload_idl && inputs.use-program-metadata-idl && inputs.use-squads
         with:
           program-id: ${{ env.PROGRAM_ID }}
@@ -458,7 +458,7 @@ jobs:
         run: sleep 14
 
       - name: Verify Build
-        uses: ./.solana-foundation-github-actions/verify-build
+        uses: ./.solana-foundation-github-actions/actions/verify-build
         id: verify-build
         if: inputs.verify
         with:
@@ -477,7 +477,7 @@ jobs:
           program buffer)
         id: squads-transaction
         if: inputs.deploy && inputs.use-squads
-        uses: ./.solana-foundation-github-actions/squads-program-action
+        uses: ./.solana-foundation-github-actions/actions/squads-program-action
         with:
           rpc: ${{ env.DEPLOY_URL }}
           program: ${{ env.PROGRAM_ID }}

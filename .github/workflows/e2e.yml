@@ -5,9 +5,8 @@ name: E2E
 # secrets, so it also runs for pull requests from forks.
 
 on:
+  # Not limited to PRs into main, so stacked PRs are covered too.
   pull_request:
-    branches:
-      - main
     paths:
       - "e2e/**"
       - "metadata-upload/**"

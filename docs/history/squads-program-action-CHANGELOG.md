@@ -1,8 +1,9 @@
 # Changelog
 
-All notable changes to this action are documented in this file. Versions match
-the release tags (`vX.Y.Z`); the `v0` tag always points at the latest `v0.x`
-release.
+Releases of the action from `solana-foundation/squads-program-action`, up to
+v0.5.2. Later releases are in [CHANGELOG.md](../../CHANGELOG.md). Versions match
+the release tags (`vX.Y.Z`) in that repository, where the `v0` tag points at
+v0.5.2.
 
 ## v0.5.2
 

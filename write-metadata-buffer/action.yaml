@@ -54,7 +54,7 @@ runs:
         command: |
           echo "Creating program-metadata buffer from ${{ inputs.idl-path }}..."
 
-          OUTPUT=$(NO_COLOR=1 npx @solana-program/program-metadata@0.5.1 create-buffer \
+          OUTPUT=$(NO_COLOR=1 npx @solana-program/program-metadata@0.11.0 create-buffer \
             "${{ inputs.idl-path }}" \
             --keypair ./deploy-keypair.json \
             --rpc "${{ inputs.rpc-url }}" \
@@ -73,7 +73,7 @@ runs:
             exit 1
           fi
 
-          if ! NO_COLOR=1 npx @solana-program/program-metadata@0.5.1 fetch-buffer "$BUFFER" \
+          if ! NO_COLOR=1 npx @solana-program/program-metadata@0.11.0 fetch-buffer "$BUFFER" \
             --keypair ./deploy-keypair.json \
             --rpc "${{ inputs.rpc-url }}" \
             --raw >/dev/null 2>&1; then
@@ -159,7 +159,7 @@ runs:
           BUFFER="${{ steps.create-buffer.outputs.buffer }}"
           echo "Transferring buffer authority for $BUFFER to ${{ inputs.buffer-authority }}"
 
-          NO_COLOR=1 npx @solana-program/program-metadata@0.5.1 set-buffer-authority "$BUFFER" \
+          NO_COLOR=1 npx @solana-program/program-metadata@0.11.0 set-buffer-authority "$BUFFER" \
             --new-authority ${{ inputs.buffer-authority }} \
             --keypair ./deploy-keypair.json \
             --rpc "${{ inputs.rpc-url }}" \

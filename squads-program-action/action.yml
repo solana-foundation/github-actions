@@ -67,5 +67,5 @@ outputs:
     description: 'Exported combined transaction (only set if export is true)'
 
 runs:
-  using: node20
+  using: node24
   main: dist/index.js

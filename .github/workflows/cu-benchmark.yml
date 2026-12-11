@@ -87,6 +87,16 @@ jobs:
           rm -f "$REPORT_PATH"
           cp "$src" "$REPORT_PATH"
 
-      - uses: solana-foundation/github-actions/cu-benchmark@8d8f1324ee835d4188cf8642415b7015e60b3fc8 # v0.2.18
+      # A local `uses:` path resolves in the caller's checkout, so the actions are
+      # checked out into it at the commit this workflow is running from.
+      - name: Checkout actions
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .solana-foundation-github-actions
+          persist-credentials: false
+
+      - uses: ./.solana-foundation-github-actions/cu-benchmark
         with:
           report-path: ${{ inputs.report-path }}

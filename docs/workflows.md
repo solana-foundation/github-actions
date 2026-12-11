@@ -1,23 +1,23 @@
 ## Reusable Github workflow to build, deploy and verify solana programs and IDLs
 
 This repository provides GitHub workflows that automatically build, verify, and deploy solana programs including their IDL uploads.
-These workflows use the [Solana Foundation GitHub Actions](https://github.com/solana-foundation/github-actions) and combine them into an easy to use workflow. 
+These workflows use the [actions in this repository](../readme.md) and combine them into an easy to use workflow. 
 There is also squads multisig support which is highly recommended to be used.
-For the workflow you just need to set `use-squads` to true and add the needed secrets to use the [squads program action](https://github.com/solana-foundation/squads-program-action) automatically.
+For the workflow you just need to set `use-squads` to true and add the needed secrets to use the [squads program action](../squads-program-action/README.md) automatically.
 
-### Migrating from solana-developers
+### Migrating from github-workflows
 
-This repository moved from `solana-developers` to `solana-foundation`. Update your workflow references:
+The workflows moved from `solana-foundation/github-workflows` into this repository. The old repository keeps serving its tags up to v0.7.1 and gets no new releases. Update your workflow references:
 
 ```yaml
 # Before
-uses: solana-developers/github-workflows/.github/workflows/reusable-build.yaml@v0.3.6
+uses: solana-foundation/github-actions/.github/workflows/reusable-build.yaml@<release-tag-or-commit-sha>
 
 # After
-uses: solana-foundation/github-workflows/.github/workflows/reusable-build.yaml@v0.5.0
+uses: solana-foundation/github-actions/.github/workflows/reusable-build.yaml@<release-tag-or-commit-sha>
 ```
 
-If you call `solana-developers/github-actions` or `solana-developers/squads-program-action` directly in your own workflows, update those references to `solana-foundation` as well.
+The Squads action moved the same way, from `solana-foundation/squads-program-action@v0.5.2` to `solana-foundation/github-actions/squads-program-action@<release-tag-or-commit-sha>`. References to `solana-developers/*` need the same update.
 
 ### Features
 
@@ -52,7 +52,7 @@ on:
 
 jobs:
   build:
-    uses: solana-foundation/github-workflows/.github/workflows/reusable-build.yaml@v0.5.0
+    uses: solana-foundation/github-actions/.github/workflows/reusable-build.yaml@<release-tag-or-commit-sha>
     with:
       program: "hello_world"
       program-id: "YOUR_PROGRAM_ID"
@@ -84,7 +84,7 @@ on:
 
 jobs:
   build:
-    uses: solana-foundation/github-workflows/.github/workflows/reusable-build.yaml@v0.5.0
+    uses: solana-foundation/github-actions/.github/workflows/reusable-build.yaml@<release-tag-or-commit-sha>
     with:
       program: "transaction_example"
       program-id: "YOUR_PROGRAM_ID"
@@ -108,6 +108,10 @@ There are three examples:
 - [Anchor Program](https://github.com/Woody4618/anchor-github-action-example)
 - [Native Program](https://github.com/Woody4618/native-solana-github-action-example)
 - [Anchor Program using Squads](https://github.com/Woody4618/workflow-tutorial) 
+
+### How the workflows load the actions
+
+`reusable-build.yaml`, `test.yaml` and `cu-benchmark.yml` check this repository out into `.solana-foundation-github-actions/` inside your workspace, at the same commit as the workflow you pinned, and run the actions from there. A workflow and the actions it runs therefore always come from one commit. Do not commit that directory or run tools over it.
 
 ### Required Secrets for specific actions
 
@@ -152,7 +156,7 @@ on:
 
 jobs:
   test:
-    uses: solana-foundation/github-workflows/.github/workflows/test.yaml@v0.5.0
+    uses: solana-foundation/github-actions/.github/workflows/test.yaml@<release-tag-or-commit-sha>
     with:
       program: ${{ 'transaction_example' }}
 ```
@@ -219,7 +223,7 @@ concurrency:
 
 jobs:
   audit-fix:
-    uses: solana-foundation/github-workflows/.github/workflows/audit-fix.yml@v0.6.0
+    uses: solana-foundation/github-actions/.github/workflows/audit-fix.yml@<release-tag-or-commit-sha>
 ```
 
 Optional inputs:
@@ -228,7 +232,7 @@ Optional inputs:
 
 ### CU benchmark
 
-`cu-benchmark.yml` runs a program's compute-unit benchmark on every pull request and posts the per-instruction deltas against `main` as a comment, using [`cu-benchmark`](https://github.com/solana-foundation/github-actions/tree/main/cu-benchmark).
+`cu-benchmark.yml` runs a program's compute-unit benchmark on every pull request and posts the per-instruction deltas against `main` as a comment, using [`cu-benchmark`](../cu-benchmark/README.md).
 
 It runs in two jobs, so the code under test never holds a token that can write to the pull request:
 
@@ -255,7 +259,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-    uses: solana-foundation/github-workflows/.github/workflows/cu-benchmark.yml@<release commit SHA> # v0.7.0
+    uses: solana-foundation/github-actions/.github/workflows/cu-benchmark.yml@<release commit SHA>
     with:
       report-path: tests/integration-tests/cu_report.md
 ```
@@ -304,7 +308,7 @@ concurrency:
 
 jobs:
   pr-hygiene:
-    uses: solana-foundation/github-workflows/.github/workflows/pr-hygiene.yml@v0.7.0
+    uses: solana-foundation/github-actions/.github/workflows/pr-hygiene.yml@<release-tag-or-commit-sha>
 ```
 
 Every check runs by default. Turn one off with its input:
@@ -312,7 +316,7 @@ Every check runs by default. Turn one off with its input:
 ```yaml
 jobs:
   pr-hygiene:
-    uses: solana-foundation/github-workflows/.github/workflows/pr-hygiene.yml@v0.7.0
+    uses: solana-foundation/github-actions/.github/workflows/pr-hygiene.yml@<release-tag-or-commit-sha>
     with:
       attribution: false
 ```
@@ -387,7 +391,7 @@ solana-verify remote submit-job --program-id <yourProgramId>  --uploader <yourSq
 
 Close Buffer:
 
-In case your workflow fails and the buffer was already created and transfered to your squads vault you can close that buffer using this [script](https://github.com/solana-foundation/github-actions?tab=readme-ov-file#close-buffer-in-case-of-failure). 
+In case your workflow fails and the buffer was already created and transfered to your squads vault you can close that buffer using this [script](../readme.md#close-buffer-in-case-of-failure). 
 
 
 ### Running the actions locally (optional)

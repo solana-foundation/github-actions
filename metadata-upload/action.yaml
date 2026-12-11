@@ -37,7 +37,7 @@ inputs:
 
 outputs:
   tx:
-    description: "Exported transactions in the chosen encoding, one per line (only set if export is provided)"
+    description: "Exported legacy transactions in the chosen encoding, one per line (only set if export is provided)"
     value: ${{ steps.parse-export.outputs.tx }}
 
 runs:
@@ -56,7 +56,7 @@ runs:
         max_attempts: 50
         shell: bash
         command: |
-          CMD="npx @solana-program/program-metadata@0.5.1 write"
+          CMD="npx @solana-program/program-metadata@0.11.0 write"
           CMD="$CMD ${{ inputs.seed }}"
           CMD="$CMD ${{ inputs.program-id }}"
 
@@ -91,6 +91,8 @@ runs:
 
           CMD="$CMD --export ${{ inputs.export }}"
           CMD="$CMD --export-encoding ${{ inputs.export-encoding }}"
+          # Squads imports legacy transactions; the CLI builds v0 by default.
+          CMD="$CMD --tx-version legacy"
 
           echo "Running: $CMD"
           set -o pipefail

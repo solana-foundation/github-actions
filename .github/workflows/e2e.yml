@@ -1,0 +1,243 @@
+name: E2E
+
+# Runs the release actions against a local surfnet with fresh keypairs, a fresh
+# Squads multisig and a fresh program, then checks the result on-chain. Needs no
+# secrets, so it also runs for pull requests from forks.
+
+on:
+  # Not limited to PRs into main, so stacked PRs are covered too.
+  pull_request:
+    paths:
+      - "e2e/**"
+      - "metadata-upload/**"
+      - "program-upgrade/**"
+      - "setup-all/**"
+      - "squads-program-action/action.yml"
+      - "squads-program-action/dist/**"
+      - "write-metadata-buffer/**"
+      - "write-program-buffer/**"
+      - ".github/workflows/e2e.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "e2e/**"
+      - "metadata-upload/**"
+      - "program-upgrade/**"
+      - "setup-all/**"
+      - "squads-program-action/action.yml"
+      - "squads-program-action/dist/**"
+      - "write-metadata-buffer/**"
+      - "write-program-buffer/**"
+      - ".github/workflows/e2e.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  SOLANA_VERSION: "4.4.1"
+  PROGRAM: e2e_fixture
+  IDL_PATH: e2e/fixtures/idl.json
+
+jobs:
+  squads:
+    name: Squads release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./setup-all
+        with:
+          solana_version: ${{ env.SOLANA_VERSION }}
+          node_version: 24
+
+      - uses: ./e2e/setup-surfnet
+        id: net
+        with:
+          program: ${{ env.PROGRAM }}
+
+      - name: Deploy v1
+        uses: ./program-upgrade
+        with:
+          program-id: ${{ steps.net.outputs.program-id }}
+          program: ${{ env.PROGRAM }}
+          buffer: ""
+          rpc-url: ${{ steps.net.outputs.rpc-url }}
+          keypair: ${{ steps.net.outputs.deployer-keypair }}
+          program-keypair: ${{ steps.net.outputs.program-keypair }}
+
+      - name: Hand the upgrade authority to the Squads vault
+        env:
+          RPC_URL: ${{ steps.net.outputs.rpc-url }}
+          DEPLOYER_KEYPAIR_FILE: ${{ steps.net.outputs.deployer-keypair-file }}
+          PROGRAM_ID: ${{ steps.net.outputs.program-id }}
+          VAULT: ${{ steps.net.outputs.vault }}
+          V2: ${{ steps.net.outputs.fixture-v2 }}
+        run: |
+          solana program set-upgrade-authority "$PROGRAM_ID" \
+            --new-upgrade-authority "$VAULT" \
+            --skip-new-upgrade-authority-signer-check \
+            -k "$DEPLOYER_KEYPAIR_FILE" -u "$RPC_URL"
+          cp "$V2" "target/deploy/$PROGRAM.so"
+
+      - name: Write program buffer
+        id: program-buffer
+        uses: ./write-program-buffer
+        with:
+          program-id: ${{ steps.net.outputs.program-id }}
+          program: ${{ env.PROGRAM }}
+          rpc-url: ${{ steps.net.outputs.rpc-url }}
+          keypair: ${{ steps.net.outputs.deployer-keypair }}
+          buffer-authority-address: ${{ steps.net.outputs.vault }}
+
+      - name: Write metadata buffer
+        id: metadata-buffer
+        uses: ./write-metadata-buffer
+        with:
+          idl-path: ${{ env.IDL_PATH }}
+          rpc-url: ${{ steps.net.outputs.rpc-url }}
+          keypair: ${{ steps.net.outputs.deployer-keypair }}
+          buffer-authority: ${{ steps.net.outputs.vault }}
+          program-id: ${{ steps.net.outputs.program-id }}
+
+      - name: Export the Squads transaction
+        id: export
+        uses: ./squads-program-action
+        with:
+          rpc: ${{ steps.net.outputs.kit-rpc-url }}
+          program: ${{ steps.net.outputs.program-id }}
+          buffer: ${{ steps.program-buffer.outputs.buffer }}
+          metadata-buffer: ${{ steps.metadata-buffer.outputs.buffer }}
+          multisig: ${{ steps.net.outputs.multisig }}
+          export: "true"
+
+      - name: Check the exported transaction
+        env:
+          TX: ${{ steps.export.outputs.tx }}
+        run: |
+          if [[ ! "$TX" =~ ^[1-9A-HJ-NP-Za-km-z]+$ ]]; then
+            echo "Expected a base58 transaction, got: '$TX'"
+            exit 1
+          fi
+
+      - name: Create the Squads vault transaction
+        uses: ./squads-program-action
+        with:
+          rpc: ${{ steps.net.outputs.kit-rpc-url }}
+          program: ${{ steps.net.outputs.program-id }}
+          buffer: ${{ steps.program-buffer.outputs.buffer }}
+          metadata-buffer: ${{ steps.metadata-buffer.outputs.buffer }}
+          multisig: ${{ steps.net.outputs.multisig }}
+          keypair: ${{ steps.net.outputs.deployer-keypair }}
+
+      - name: Approve and execute as a multisig member
+        env:
+          RPC_URL: ${{ steps.net.outputs.rpc-url }}
+          MULTISIG: ${{ steps.net.outputs.multisig }}
+          APPROVER_KEYPAIR_FILE: ${{ steps.net.outputs.approver-keypair-file }}
+        run: node e2e/harness.mjs approve-execute "$RPC_URL" "$MULTISIG" "$APPROVER_KEYPAIR_FILE"
+
+      - name: Check the upgrade on-chain
+        env:
+          RPC_URL: ${{ steps.net.outputs.rpc-url }}
+          PROGRAM_ID: ${{ steps.net.outputs.program-id }}
+          BUFFER: ${{ steps.program-buffer.outputs.buffer }}
+          V2: ${{ steps.net.outputs.fixture-v2 }}
+        run: e2e/check-release.sh
+
+      - name: Upload surfnet logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: squads-surfnet-logs
+          path: |
+            ${{ runner.temp }}/surfpool.log
+            ${{ runner.temp }}/rpc-shim.log
+            ${{ runner.temp }}/.surfpool/logs/
+
+  direct:
+    name: Direct release
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./setup-all
+        with:
+          solana_version: ${{ env.SOLANA_VERSION }}
+          node_version: 24
+
+      - uses: ./e2e/setup-surfnet
+        id: net
+        with:
+          program: ${{ env.PROGRAM }}
+
+      - name: Deploy v1
+        uses: ./program-upgrade
+        with:
+          program-id: ${{ steps.net.outputs.program-id }}
+          program: ${{ env.PROGRAM }}
+          buffer: ""
+          rpc-url: ${{ steps.net.outputs.rpc-url }}
+          keypair: ${{ steps.net.outputs.deployer-keypair }}
+          program-keypair: ${{ steps.net.outputs.program-keypair }}
+
+      - name: Switch to v2
+        env:
+          V2: ${{ steps.net.outputs.fixture-v2 }}
+        run: cp "$V2" "target/deploy/$PROGRAM.so"
+
+      - name: Write program buffer
+        id: program-buffer
+        uses: ./write-program-buffer
+        with:
+          program-id: ${{ steps.net.outputs.program-id }}
+          program: ${{ env.PROGRAM }}
+          rpc-url: ${{ steps.net.outputs.rpc-url }}
+          keypair: ${{ steps.net.outputs.deployer-keypair }}
+          buffer-authority-address: ${{ steps.net.outputs.deployer }}
+
+      - name: Upgrade to v2
+        uses: ./program-upgrade
+        with:
+          program-id: ${{ steps.net.outputs.program-id }}
+          program: ${{ env.PROGRAM }}
+          buffer: ${{ steps.program-buffer.outputs.buffer }}
+          rpc-url: ${{ steps.net.outputs.rpc-url }}
+          keypair: ${{ steps.net.outputs.deployer-keypair }}
+
+      - name: Upload metadata
+        uses: ./metadata-upload
+        with:
+          program-id: ${{ steps.net.outputs.program-id }}
+          idl-path: ${{ env.IDL_PATH }}
+          rpc-url: ${{ steps.net.outputs.rpc-url }}
+          keypair: ${{ steps.net.outputs.deployer-keypair }}
+
+      - name: Check the upgrade on-chain
+        env:
+          RPC_URL: ${{ steps.net.outputs.rpc-url }}
+          PROGRAM_ID: ${{ steps.net.outputs.program-id }}
+          BUFFER: ${{ steps.program-buffer.outputs.buffer }}
+          V2: ${{ steps.net.outputs.fixture-v2 }}
+        run: e2e/check-release.sh
+
+      - name: Upload surfnet logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: direct-surfnet-logs
+          path: |
+            ${{ runner.temp }}/surfpool.log
+            ${{ runner.temp }}/rpc-shim.log
+            ${{ runner.temp }}/.surfpool/logs/

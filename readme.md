@@ -417,7 +417,7 @@ After the action completes, use the program buffer from the job summary when cre
 
 ## Close Buffers Held by the Multisig
 
-Buffers whose authority was handed to your Squads vault can only be closed by a multisig proposal. This happens when the release flow fails between writing a buffer and executing the upgrade, and after every successful upgrade for the IDL buffers: the upgrade consumes the program buffer, but the program-metadata and Anchor IDL buffers stay open and keep their rent.
+Buffers whose authority was handed to your Squads vault can only be closed by a multisig proposal. A successful upgrade closes its program and IDL buffers, but when the release flow fails between writing a buffer and executing the upgrade, the buffer stays open and keeps its rent.
 
 Run the bundled command line from a clone; it needs Node 24 and no install:
 

@@ -11,7 +11,7 @@ import { afterAll, beforeAll, describe, expect, it, jest } from '@jest/globals'
 import { createPrivateKey, createPublicKey } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import bs58 from 'bs58'
-import type { Address } from '@solana/kit'
+import { type Address, getAddressEncoder } from '@solana/kit'
 import {
   findCanonicalPda,
   PROGRAM_METADATA_PROGRAM_ADDRESS
@@ -24,6 +24,7 @@ import {
   startFakeRpc
 } from '../__fixtures__/fake-rpc.js'
 import { main } from '../src/squad-upgrade.js'
+import { getVaultPda } from '../src/squads.js'
 
 const GOLDEN_PATH = new URL('../__fixtures__/e2e-golden.json', import.meta.url)
 const UPDATE = process.env.UPDATE_GOLDEN === '1'
@@ -288,6 +289,14 @@ const scenarios: Scenario[] = [
 ]
 
 async function accountsFor(s: Scenario) {
+  const vault = Buffer.from(
+    getAddressEncoder().encode(
+      await getVaultPda(
+        (s.input.multisig ?? MULTISIG) as Address,
+        s.input.vaultIndex ?? 0
+      )
+    )
+  )
   const accounts: Record<string, FakeAccount> = {
     [PROGRAM]: {
       owner: BPF_LOADER,
@@ -303,7 +312,12 @@ async function accountsFor(s: Scenario) {
     [IDL_BUFFER]: {
       owner: PROGRAM,
       lamports: 2_000_000,
-      data: Buffer.alloc(80)
+      // Anchor IdlAccount: discriminator, authority, data length, data
+      data: Buffer.concat([
+        Buffer.from('8c24a60267c521a4', 'hex'),
+        vault,
+        Buffer.alloc(40)
+      ])
     },
     [MULTISIG]: {
       owner: SQUADS_PROGRAM,
@@ -315,7 +329,12 @@ async function accountsFor(s: Scenario) {
     accounts[METADATA_BUFFER] = {
       owner: PROGRAM_METADATA_PROGRAM_ADDRESS,
       lamports: 5_000_000,
-      data: Buffer.alloc(METADATA_HEADER + s.metadataBufferData, 1)
+      // program-metadata Buffer: discriminator, program, authority, ...
+      data: Buffer.concat([
+        Buffer.alloc(33, 1),
+        vault,
+        Buffer.alloc(METADATA_HEADER - 65 + s.metadataBufferData, 1)
+      ])
     }
   }
   if (s.metadataPda) {

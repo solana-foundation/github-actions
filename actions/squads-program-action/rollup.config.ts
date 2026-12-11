@@ -22,7 +22,7 @@ function manualChunks(id: string) {
   }
   if (path.includes('/src/generated/')) return 'squads-client'
   // Entry-specific modules stay in their entry file.
-  if (/\/src\/(index|main|cli|close-buffer-cli)\.ts$/.test(path)) {
+  if (/\/src\/(index|main|cli|close-buffer-cli|e2e-harness)\.ts$/.test(path)) {
     return undefined
   }
   if (path.includes('/src/')) return 'lib'
@@ -32,7 +32,13 @@ function manualChunks(id: string) {
 const config = {
   // dist/index.js runs the action; dist/cli.js is the close-buffer command
   // line. Both are committed so the CLI runs from a clone without installing.
-  input: { index: 'src/index.ts', cli: 'src/cli.ts' },
+  // dist/e2e-harness.js drives the multisig in the end-to-end workflow, which
+  // then needs no install of its own.
+  input: {
+    index: 'src/index.ts',
+    cli: 'src/cli.ts',
+    'e2e-harness': 'src/e2e-harness.ts'
+  },
   output: {
     esModule: true,
     dir: 'dist',

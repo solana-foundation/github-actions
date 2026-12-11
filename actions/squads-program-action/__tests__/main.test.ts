@@ -15,10 +15,7 @@ jest.unstable_mockModule('../src/squad-upgrade.js', () => ({
 }))
 
 // Mock the core module
-jest.unstable_mockModule('@actions/core', () => ({
-  getInput: jest.fn(),
-  setFailed: jest.fn()
-}))
+jest.unstable_mockModule('@actions/core', () => core)
 
 // The module being tested should be imported dynamically. This ensures that the
 // mocks are used in place of any actual dependencies.

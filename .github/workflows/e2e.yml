@@ -153,6 +153,37 @@ jobs:
           V2: ${{ steps.net.outputs.fixture-v2 }}
         run: e2e/check-release.sh
 
+      # SetData copies the metadata buffer without closing it, so its rent stays
+      # locked under the vault until a close proposal runs.
+      - name: Propose closing the leftover metadata buffer
+        env:
+          RPC_URL: ${{ steps.net.outputs.kit-rpc-url }}
+          MULTISIG: ${{ steps.net.outputs.multisig }}
+          BUFFER: ${{ steps.metadata-buffer.outputs.buffer }}
+          DEPLOYER_KEYPAIR_FILE: ${{ steps.net.outputs.deployer-keypair-file }}
+        run: |
+          node actions/squads-program-action/dist/cli.js --rpc "$RPC_URL" \
+            --multisig "$MULTISIG" --buffer "$BUFFER" \
+            --keypair "$DEPLOYER_KEYPAIR_FILE"
+
+      - name: Approve and execute the close
+        env:
+          RPC_URL: ${{ steps.net.outputs.rpc-url }}
+          MULTISIG: ${{ steps.net.outputs.multisig }}
+          APPROVER_KEYPAIR_FILE: ${{ steps.net.outputs.approver-keypair-file }}
+        run: node e2e/harness.mjs approve-execute "$RPC_URL" "$MULTISIG" "$APPROVER_KEYPAIR_FILE"
+
+      - name: Check the metadata buffer was closed
+        env:
+          RPC_URL: ${{ steps.net.outputs.rpc-url }}
+          BUFFER: ${{ steps.metadata-buffer.outputs.buffer }}
+        run: |
+          if solana account "$BUFFER" -u "$RPC_URL" >/dev/null 2>&1; then
+            echo "Metadata buffer $BUFFER still exists"
+            exit 1
+          fi
+          echo "Metadata buffer $BUFFER was closed"
+
       - name: Upload surfnet logs
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

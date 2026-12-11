@@ -185,6 +185,33 @@ limit, the action fails instead of exporting a partial transaction.
    - IDL update (if included)
    - PDA verification (if included)
 
+The upgrade consumes the program buffer. The `metadata-buffer` and `idl-buffer`
+accounts stay open with the vault as their authority; close them as shown below
+to recover their rent.
+
+## Close Buffers
+
+Buffers whose authority is the vault can only be closed through the multisig.
+The bundled command line creates a vault transaction and its proposal that close
+them, and runs from a clone without installing anything. Pass `--buffer` once
+per buffer; each may be a program buffer, an Anchor IDL buffer or a
+program-metadata buffer, and the close instruction is picked from the account's
+owner. The rent goes to the vault, or to `--recipient` if set. It fails without
+creating anything if a buffer does not exist, its authority is not the vault, or
+it is a program's live Anchor IDL account.
+
+```bash
+node actions/squads-program-action/dist/cli.js \
+  --rpc https://api.mainnet-beta.solana.com \
+  --multisig <multisig> \
+  --buffer <buffer> \
+  --keypair ~/.config/solana/id.json
+```
+
+Use `--export` instead of `--keypair` to print the transaction for the Squads
+transaction builder, so no member keypair is needed. Run it with `--help` for
+all options.
+
 ## Security Notes
 
 - The provided keypair only needs permission to create transactions

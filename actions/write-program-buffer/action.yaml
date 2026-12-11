@@ -220,7 +220,7 @@ runs:
 
     # We can not set authority and upgrade program in the same instruction so it needs to be here
     # The rent for the buffer will be returned to the local keypair though once the program gets deployed in squads. So its fine.
-    # If the deploy fails you can also close the buffer with the multisig using the cli command squad-closebuffer
+    # If the deploy fails, close the buffer through the multisig with actions/squads-program-action/dist/cli.js (see readme)
     - name: Transfer buffer authority
       if: steps.check-program.outputs.exists == 'true'
       uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0

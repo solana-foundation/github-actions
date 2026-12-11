@@ -106,10 +106,14 @@ jobs:
       packages: read
       statuses: write
     steps:
+      # Checkov and Trivy scan the whole workspace and ignore the filter
+      # below, so check out only the directory this job lints.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
+          sparse-checkout: /squads-program-action/
+          sparse-checkout-cone-mode: false
 
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
@@ -124,6 +128,7 @@ jobs:
         uses: super-linter/super-linter/slim@4ce20838b8ab83717e78138c5b3a1407148e0918 # v8.7.0
         env:
           DEFAULT_BRANCH: main
+          ENABLE_GITHUB_PULL_REQUEST_SUMMARY_COMMENT: false
           FILTER_REGEX_INCLUDE: squads-program-action/
           FILTER_REGEX_EXCLUDE: squads-program-action/dist/
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

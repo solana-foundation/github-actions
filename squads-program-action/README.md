@@ -199,23 +199,23 @@ To contribute or modify this action:
 1. Clone the repository
 2. Install dependencies:
 
-```bash
-cd squads-program-action
-npm install
-```
+   ```bash
+   cd squads-program-action
+   npm install
+   ```
 
 3. Make your changes
 4. Build the action:
 
-```bash
-npm run bundle
-```
+   ```bash
+   npm run bundle
+   ```
 
 5. Test locally:
 
-```bash
-npm run local-action
-```
+   ```bash
+   npm run local-action
+   ```
 
 ## Publishing a New Release
 

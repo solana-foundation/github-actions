@@ -434,7 +434,8 @@ npx ts-node scripts/squad-closebuffer.ts \
 
 The actions, the reusable workflows and the Squads action share one version and one tag. [CHANGELOG.md](CHANGELOG.md) lists what changed in each release.
 
-1. Open a pull request that adds a `## [X.Y.Z] - YYYY-MM-DD` section to `CHANGELOG.md`, sets `version` in `squads-program-action/package.json` and `package-lock.json`, and updates the `@vX.Y.Z` references in the docs.
-2. After it merges, run `scripts/release.sh vX.Y.Z` on an up-to-date `main`. It checks the version and the changelog, then creates and pushes the tag and publishes the GitHub release from the changelog section.
+[release-please](https://github.com/googleapis/release-please) keeps a release pull request open against `main`. It derives the next version and the changelog from the [Conventional Commits](https://www.conventionalcommits.org) merged since the last release, and sets `version` in `squads-program-action/package.json` and `package-lock.json`. Pull requests are squash-merged, so the pull request title is the commit it reads: `fix:` is a patch, `feat:` a minor, and `feat!:` or a `BREAKING CHANGE:` footer a major release.
+
+Merge the release pull request to release. release-please then creates the `vX.Y.Z` tag and the GitHub release.
 
 Tags are never moved, and there is no floating major tag such as `v1`: pin a release tag or, better, its commit SHA.

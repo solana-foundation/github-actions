@@ -340,7 +340,7 @@ jobs:
 
       - name: Store so files
         if: ${{ !env.ACT }} # Only run on GitHub Actions, skip for local act runs
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ env.PROGRAM_NAME }}-so
           path: |
@@ -350,7 +350,7 @@ jobs:
         if:
           ${{ !env.ACT && hashFiles(format('./target/idl/{0}.json', env.PROGRAM_NAME))
           != '' }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ env.PROGRAM_NAME }}-idl
           path: |

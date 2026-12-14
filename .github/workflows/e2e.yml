@@ -153,13 +153,33 @@ jobs:
           V2: ${{ steps.net.outputs.fixture-v2 }}
         run: e2e/check-release.sh
 
-      # SetData copies the metadata buffer without closing it, so its rent stays
-      # locked under the vault until a close proposal runs.
-      - name: Propose closing the leftover metadata buffer
+      - name: Check the upgrade closed the metadata buffer
+        env:
+          RPC_URL: ${{ steps.net.outputs.rpc-url }}
+          BUFFER: ${{ steps.metadata-buffer.outputs.buffer }}
+        run: |
+          if solana account "$BUFFER" -u "$RPC_URL" >/dev/null 2>&1; then
+            echo "Metadata buffer $BUFFER still exists after the upgrade"
+            exit 1
+          fi
+          echo "Metadata buffer $BUFFER was closed by the upgrade"
+
+      # A buffer left behind by a failed release, closed through the multisig.
+      - name: Write a spare program buffer
+        id: spare-buffer
+        uses: ./actions/write-program-buffer
+        with:
+          program-id: ${{ steps.net.outputs.program-id }}
+          program: ${{ env.PROGRAM }}
+          rpc-url: ${{ steps.net.outputs.rpc-url }}
+          keypair: ${{ steps.net.outputs.deployer-keypair }}
+          buffer-authority-address: ${{ steps.net.outputs.vault }}
+
+      - name: Propose closing the spare buffer
         env:
           RPC_URL: ${{ steps.net.outputs.kit-rpc-url }}
           MULTISIG: ${{ steps.net.outputs.multisig }}
-          BUFFER: ${{ steps.metadata-buffer.outputs.buffer }}
+          BUFFER: ${{ steps.spare-buffer.outputs.buffer }}
           DEPLOYER_KEYPAIR_FILE: ${{ steps.net.outputs.deployer-keypair-file }}
         run: |
           node actions/squads-program-action/dist/cli.js --rpc "$RPC_URL" \
@@ -173,16 +193,16 @@ jobs:
           APPROVER_KEYPAIR_FILE: ${{ steps.net.outputs.approver-keypair-file }}
         run: node e2e/harness.mjs approve-execute "$RPC_URL" "$MULTISIG" "$APPROVER_KEYPAIR_FILE"
 
-      - name: Check the metadata buffer was closed
+      - name: Check the spare buffer was closed
         env:
           RPC_URL: ${{ steps.net.outputs.rpc-url }}
-          BUFFER: ${{ steps.metadata-buffer.outputs.buffer }}
+          BUFFER: ${{ steps.spare-buffer.outputs.buffer }}
         run: |
           if solana account "$BUFFER" -u "$RPC_URL" >/dev/null 2>&1; then
-            echo "Metadata buffer $BUFFER still exists"
+            echo "Spare buffer $BUFFER still exists"
             exit 1
           fi
-          echo "Metadata buffer $BUFFER was closed"
+          echo "Spare buffer $BUFFER was closed"
 
       - name: Upload surfnet logs
         if: failure()

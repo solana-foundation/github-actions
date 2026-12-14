@@ -3,7 +3,6 @@ import {
   type Instruction,
   AccountRole,
   address,
-  createAddressWithSeed,
   createKeyPairSignerFromBytes,
   createNoopSigner,
   getAddressEncoder,
@@ -13,6 +12,10 @@ import {
 } from '@solana/kit'
 import { getTransferSolInstruction } from '@solana-program/system'
 import bs58 from 'bs58'
+import {
+  createCloseBufferInstruction,
+  getAnchorIdlAddress
+} from './close-instructions.js'
 import { compileMessage, serializeTransaction } from './compile.js'
 import { createRpcClient, fetchAccount, type SolanaRpc } from './rpc.js'
 import { sendTransaction } from './transaction-helpers.js'
@@ -129,12 +132,15 @@ export async function main({
     throw new Error('Could not fetch program or buffer account')
   }
 
-  // Create both upgrade instructions
+  // The program buffer's rent goes here when the upgrade consumes it, and the
+  // IDL buffer's rent when it is closed below.
+  const spill = keypairObj?.address ?? vaultPda
+
   const programUpgradeIx = await createProgramUpgradeInstruction(
     programId,
     programBuffer,
     vaultPda,
-    keypairObj?.address ?? vaultPda
+    spill
   )
 
   // Build transaction message with all instructions
@@ -166,6 +172,24 @@ export async function main({
 
   // Add program upgrade instruction
   instructions.push(programUpgradeIx)
+
+  // Anchor's SetBuffer and program-metadata's SetData copy the IDL buffer
+  // without closing it, unlike the program upgrade, so close it here.
+  const idlSourceBuffer = idlBufferObj ?? metadataBufferObj
+  if (idlSourceBuffer) {
+    const account = await fetchAccount(connection, idlSourceBuffer, 'confirmed')
+    if (!account) {
+      throw new Error(`IDL buffer ${idlSourceBuffer} not found`)
+    }
+    const { instruction } = await createCloseBufferInstruction(
+      idlSourceBuffer,
+      account,
+      vaultPda,
+      spill
+    )
+    instructions.push(instruction)
+    console.log(`Closing IDL buffer ${idlSourceBuffer} after the update`)
+  }
 
   // Add verification instruction if provided
   if (pdaTx) {
@@ -499,22 +523,6 @@ async function createMetadataInstructions(
   )
 
   return instructions
-}
-
-// Same as Anchor's `idlAddress`: derived with seed "anchor:idl" from the
-// program's PDA with no seeds.
-export async function getAnchorIdlAddress(
-  programId: Address
-): Promise<Address> {
-  const [base] = await getProgramDerivedAddress({
-    programAddress: programId,
-    seeds: []
-  })
-  return createAddressWithSeed({
-    baseAddress: base,
-    programAddress: programId,
-    seed: 'anchor:idl'
-  })
 }
 
 async function getProgramDataAddress(programId: Address): Promise<Address> {

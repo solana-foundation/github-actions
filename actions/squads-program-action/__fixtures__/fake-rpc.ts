@@ -24,6 +24,8 @@ export type FakeRpcFaults = {
   pendingStatusPolls?: number
   // Make simulateTransaction report this error
   simulationError?: unknown
+  // Report sent transactions as confirmed with this error
+  executionError?: unknown
 }
 
 /**
@@ -96,11 +98,25 @@ export async function startFakeRpc(
               : {
                   slot: 1,
                   confirmations: null,
-                  err: null,
-                  status: { Ok: null },
+                  err: faults.executionError ?? null,
+                  status: faults.executionError
+                    ? { Err: faults.executionError }
+                    : { Ok: null },
                   confirmationStatus: 'confirmed'
                 }
           )
+        }
+      case 'getTransaction':
+        return {
+          slot: 1,
+          blockTime: null,
+          meta: {
+            err: faults.executionError ?? null,
+            logMessages: faults.executionError
+              ? ['Program log: injected execution failure', 'Program failed']
+              : []
+          },
+          transaction: null
         }
       default:
         throw new Error(`Unexpected RPC method ${method}`)

@@ -1406,6 +1406,93 @@
       }
     ]
   },
+  "error: transaction lands and fails": {
+    "error": "process.exit(1)",
+    "errorLog": [
+      "\n=== Error ===",
+      "Error details: Transaction 4JYJMTAkaywknWJaJzsRkEYjAGRdW5tT2qjjwZcAcLEAx58BXXdab7SiseNA1KUDTBX8pW2rcTRZuFxG4x7cwTpU failed: {\"InstructionError\":[1,{\"Custom\":6001}]}\nProgram log: injected execution failure\nProgram failed"
+    ],
+    "requests": [
+      {
+        "method": "getAccountInfo",
+        "params": [
+          "3hkpj3dQevt4ad1JSx3ke1sWmMR3wYToMKfFLCnxtKuH",
+          {
+            "encoding": "base64"
+          }
+        ]
+      },
+      {
+        "method": "getAccountInfo",
+        "params": [
+          "3mg7sM6RFEBHiiFotFNfvteH1WdFcc9cujKuPaqZdfDz",
+          {
+            "encoding": "base64"
+          }
+        ]
+      },
+      {
+        "method": "getLatestBlockhash",
+        "params": []
+      },
+      {
+        "method": "getAccountInfo",
+        "params": [
+          "AKnL4NNf3DGWZJS6cPknBuEGnVsV4A4m5tgebLHaRSZ9",
+          {
+            "encoding": "base64"
+          }
+        ]
+      },
+      {
+        "method": "getLatestBlockhash",
+        "params": []
+      },
+      {
+        "method": "simulateTransaction",
+        "params": [
+          "AQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAQADBupKbGPinFIKvvVQexMuxfmVR3auvr57kkIe6mkURtIsiojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1y0cVd3EUsj9i888609lQ24FEVgCOZ6/BL9y1WtJhAAJwMGRm/lIRcy/+ytunLDm+e8jOW7xfcSayxDmzpAAAAABoHEzkfiI2i4sVVeyIevCS78fvu2bKP1L79o1Kyct6gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAwMABQLAXBUABAUBAgAABbcCMPpOqNDi2tMAABUBAAABAQQIx8mDKvL7CD+1MVDusIM/UCflYNO7nCZpYbqkFYP7Cu734VarOwBLqVRGCxQ9Xx95U3vSVSz7suEkhU48B1z89SgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSnqSmxj4pxSCr71UHsTLsX5lUd2rr6+e5JCHuppFEbSLAKo9pFOiKGw4hAVPvdjrisAwrk9FsEk0sBTehAEgAAABqfVFxksXFEhjMlMPUrxf1ja7gibof1E49vZigAAAAAGp9UXGMd0yShWY5hpHV62i164o5tLbVxzVVshAAAAAAEFBwECAwQGBwAEAAMAAAAAAQ8AAABQcm9ncmFtIHVwZ3JhZGUDAAkDoIYBAAAAAAAA",
+          {
+            "encoding": "base64",
+            "replaceRecentBlockhash": true,
+            "sigVerify": false,
+            "commitment": "confirmed"
+          }
+        ]
+      },
+      {
+        "method": "sendTransaction",
+        "params": [
+          "AaUtMCRQbmBr59rTWXuTRqCR1x8WcNseZhwAShWFjo9ouU+iQNCdcK3KXzgMKuOzjIRjaV70dMO42kkwpJ30BAkBAAMG6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iyKiOPddAnxlf1S2y08ul1yymcJvx2UEhvzdIgBtA9vXLRxV3cRSyP2LzzzrT2VDbgURWAI5nr8Ev3LVa0mEAAnAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADBkZv5SEXMv/srbpyw5vnvIzlu8X3EmssQ5s6QAAAAAaBxM5H4iNouLFVXsiHrwku/H77tmyj9S+/aNSsnLeo4zLa+S+r7Oi2P/ekQAXl/f2a+hWHVrYcWpX5BLO40IEDBQUBAgAAA7cCMPpOqNDi2tMAABUBAAABAQQIx8mDKvL7CD+1MVDusIM/UCflYNO7nCZpYbqkFYP7Cu734VarOwBLqVRGCxQ9Xx95U3vSVSz7suEkhU48B1z89SgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSkpKSnqSmxj4pxSCr71UHsTLsX5lUd2rr6+e5JCHuppFEbSLAKo9pFOiKGw4hAVPvdjrisAwrk9FsEk0sBTehAEgAAABqfVFxksXFEhjMlMPUrxf1ja7gibof1E49vZigAAAAAGp9UXGMd0yShWY5hpHV62i164o5tLbVxzVVshAAAAAAEFBwECAwQGBwAEAAMAAAAAAQ8AAABQcm9ncmFtIHVwZ3JhZGUEAAkDoIYBAAAAAAAEAAUCLbEAAA==",
+          {
+            "encoding": "base64",
+            "skipPreflight": true,
+            "preflightCommitment": "processed",
+            "maxRetries": 0
+          }
+        ]
+      },
+      {
+        "method": "getSignatureStatuses",
+        "params": [
+          [
+            "4JYJMTAkaywknWJaJzsRkEYjAGRdW5tT2qjjwZcAcLEAx58BXXdab7SiseNA1KUDTBX8pW2rcTRZuFxG4x7cwTpU"
+          ]
+        ]
+      },
+      {
+        "method": "getTransaction",
+        "params": [
+          "4JYJMTAkaywknWJaJzsRkEYjAGRdW5tT2qjjwZcAcLEAx58BXXdab7SiseNA1KUDTBX8pW2rcTRZuFxG4x7cwTpU",
+          {
+            "commitment": "confirmed",
+            "encoding": "json",
+            "maxSupportedTransactionVersion": 0
+          }
+        ]
+      }
+    ]
+  },
   "export: program account fetch fails twice, then succeeds": {
     "output": "FY859QCZourbHri6TpbQ7MiHmsC5bwh9uYwwqJAcq5kB3uziDUtodGrTPm2kyru8VzVhpnX33v1SN5FxkQNL9jkKi4ku72A1hUzca6rQNakiyRnoV3GS4ozZmp2E14xxfu3HAL4ceUdRdKfuVTWLN24Nw7UJPKDnmKnpdwvPo1RhmR7DfyZ7h4F66C5yVNqbHAqaPc47urYGpjYWER4pJvkuusUNoR1knMvcHUjUA3r8KX5cCQa8d77Ga5S6s1qwD7go3v8p1nERg9fAZXkMob1xhHP9BhYQQDWT4YTiGsHMaRYxBFYn2SkQmPRzhqSRwvXxjgxUejhLgzqt2fHkWQ63uzRxdPRexkCExNxxvEXGZB4obVTRU8Pp2gwhd3uQobcCPc6Sx5kndaVL7kdSGQpPAEjK8DSRm3W6vCdNLtFVnX5ADTPUE5cbz2RiRfi2bb9nwLbh9ge1HYNde3LE6r7fNVQmGxpBYMhJNYxeoQm3KENY7jhCTCDBc9M",
     "errorLog": [],

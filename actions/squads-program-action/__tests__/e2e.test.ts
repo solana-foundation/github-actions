@@ -235,6 +235,13 @@ const scenarios: Scenario[] = [
     faults: { simulationError: { InstructionError: [1, { Custom: 6001 }] } }
   },
   {
+    // Passes simulation but fails on-chain; the action used to report the
+    // vault transaction as created.
+    name: 'error: transaction lands and fails',
+    input: {},
+    faults: { executionError: { InstructionError: [1, { Custom: 6001 }] } }
+  },
+  {
     name: 'export: program account fetch fails twice, then succeeds',
     input: { exportOnly: true },
     faults: { failFirst: { getAccountInfo: 2 } }

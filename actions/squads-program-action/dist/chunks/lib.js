@@ -260,6 +260,34 @@ async function signTransaction(message, signers) {
     return serializeTransaction(message, signatures);
 }
 
+/** A transaction that landed on-chain and failed; resending cannot help. */
+class TransactionFailedError extends Error {
+}
+/**
+ * Returns the error for `signature`, which landed with `err`, including the
+ * program logs when the RPC still has the transaction.
+ */
+async function transactionFailedError(rpc, signature, err, commitment) {
+    // kit parses the numbers in transaction errors (instruction indexes and
+    // custom codes, all small) as bigints, which JSON.stringify rejects.
+    const details = JSON.stringify(err, (_, value) => typeof value === 'bigint' ? Number(value) : value);
+    let logs;
+    try {
+        const transaction = await rpc
+            .getTransaction(signature, {
+            commitment: commitment === 'processed' ? 'confirmed' : commitment,
+            encoding: 'json',
+            maxSupportedTransactionVersion: 0
+        })
+            .send();
+        logs = transaction?.meta?.logMessages;
+    }
+    catch {
+        // The logs only add detail; the failure itself is already known.
+    }
+    return new TransactionFailedError(`Transaction ${signature} failed: ${details}` +
+        (logs?.length ? `\n${logs.join('\n')}` : ''));
+}
 const toBase64 = (bytes) => getBase64Decoder().decode(bytes);
 // Was getSimulationUnits
 // Credit https://twitter.com/stegabob, originally from
@@ -334,7 +362,8 @@ const DEFAULT_SEND_OPTIONS = {
  * - "sent": Transaction has been sent (includes signature)
  * - "confirmed": Transaction is confirmed or finalized
  *
- * @throws Error if the transaction fails after all retry attempts
+ * @throws Error if the transaction lands and fails (with its program logs),
+ * without retrying, or is not confirmed after all retry attempts
  */
 async function sendTransactionWithRetry(rpc, transaction, signers, { maxRetries = DEFAULT_SEND_OPTIONS.maxRetries, initialDelayMs = DEFAULT_SEND_OPTIONS.initialDelayMs, commitment = DEFAULT_SEND_OPTIONS.commitment, skipPreflight = DEFAULT_SEND_OPTIONS.skipPreflight, onStatusUpdate = (status) => console.log('Transaction status:', status) } = {}) {
     onStatusUpdate?.({ status: 'created' });
@@ -383,6 +412,9 @@ async function sendTransactionWithRetry(rpc, transaction, signers, { maxRetries 
                     status = response.value[0];
                     if (status.confirmationStatus === 'confirmed' ||
                         status.confirmationStatus === 'finalized') {
+                        if (status.err) {
+                            throw await transactionFailedError(rpc, signature, status.err, commitment);
+                        }
                         onStatusUpdate?.({ status: 'confirmed', result: status });
                         return signature;
                     }
@@ -391,6 +423,8 @@ async function sendTransactionWithRetry(rpc, transaction, signers, { maxRetries 
             }
         }
         catch (error) {
+            if (error instanceof TransactionFailedError)
+                throw error;
             if (error instanceof Error) {
                 console.log(`Attempt ${retries + 1} failed:`, error.message);
             }
@@ -466,6 +500,8 @@ async function prepareTransactionWithCompute(rpc, tx, payer, priorityFee = 10000
  * @param priorityFee - Priority fee in microLamports (default: 10000 which is the minimum required for helius to see a transaction as priority)
  * @param options - Optional configuration for retry mechanism and compute units
  * @returns Promise that resolves to the transaction signature
+ * @throws If simulation fails, the transaction lands and fails (with its
+ * program logs), or it is not confirmed after all retry attempts
  *
  * @example
  * ```typescript

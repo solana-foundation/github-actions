@@ -26,8 +26,8 @@
   "scripts": {
     "bundle": "npm run format:write && npm run package",
     "ci-test": "NODE_OPTIONS=--experimental-vm-modules NODE_NO_WARNINGS=1 npx jest",
-    "format:write": "npx prettier --write .",
-    "format:check": "npx prettier --check .",
+    "format:write": "npx prettier --ignore-path ../../.prettierignore --write .",
+    "format:check": "npx prettier --ignore-path ../../.prettierignore --check .",
     "lint": "npx eslint .",
     "local-action": "npx local-action . src/main.ts .env",
     "package": "npx rollup --config rollup.config.ts --configPlugin @rollup/plugin-typescript",

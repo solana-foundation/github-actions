@@ -24,8 +24,15 @@ const config = {
         __dirname: 'import.meta.url'
       }
     }),
-    // Nothing imports this package, so type declarations in dist/ go unused.
-    typescript({ declaration: false, sourceMap: false }),
+    // tsconfig.json sets noEmit and covers tests and config files for the
+    // editor, eslint and jest; the bundle compiles only src/. Nothing imports
+    // this package, so type declarations in dist/ would go unused.
+    typescript({
+      include: ['src/**/*.ts'],
+      noEmit: false,
+      declaration: false,
+      sourceMap: false
+    }),
     nodeResolve({
       preferBuiltins: true,
       exportConditions: ['node']

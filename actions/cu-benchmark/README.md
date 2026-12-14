@@ -12,7 +12,7 @@ A **`cu_report.md`** file with a Markdown table that has (at least) `Instruction
 | create_plan | 1250    |
 | claim       | 1980    |
 
-*Generated: 2026-06-08*
+_Generated: 2026-06-08_
 ```
 
 - Column order is free; extra columns (`Min CUs`, `Est Cost`, …) are passed through to the comment.
@@ -32,17 +32,17 @@ A **`cu_report.md`** file with a Markdown table that has (at least) `Instruction
 
 ## Inputs
 
-| input             | default              | notes                                                                    |
-| ----------------- | -------------------- | ------------------------------------------------------------------------ |
-| `report-path`     | `""` (auto-discover) | Set only if a repo emits several `cu_report.md`.                          |
-| `commit-baseline` | `false`              | Opt-in baseline refresh. Needs `contents: write` + a same-repo check.    |
+| input             | default              | notes                                                                 |
+| ----------------- | -------------------- | --------------------------------------------------------------------- |
+| `report-path`     | `""` (auto-discover) | Set only if a repo emits several `cu_report.md`.                      |
+| `commit-baseline` | `false`              | Opt-in baseline refresh. Needs `contents: write` + a same-repo check. |
 
 ## Usage
 
 ```yaml
 on: pull_request
 permissions:
-  contents: write        # only if commit-baseline is enabled
+  contents: write # only if commit-baseline is enabled
   pull-requests: write
 jobs:
   compute-units:
@@ -51,7 +51,7 @@ jobs:
       - uses: actions/checkout@v6
         with: { fetch-depth: 0 }
       - uses: ./.github/actions/setup
-      - run: just test-and-benchmark        # must write cu_report.md (see contract)
+      - run: just test-and-benchmark # must write cu_report.md (see contract)
       - uses: solana-foundation/github-actions/actions/cu-benchmark@vX
         with:
           commit-baseline: ${{ github.event.pull_request.head.repo.full_name == github.repository }}

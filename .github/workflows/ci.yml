@@ -51,7 +51,31 @@ jobs:
 
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
-          node-version: "lts/*"
+          node-version-file: .node-version
 
       - name: Test tidy-audit-fix
         run: node --test scripts/tidy-audit-fix.test.mjs
+
+  format:
+    name: Check formatting
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: .node-version
+          cache: npm
+          cache-dependency-path: actions/squads-program-action/package-lock.json
+
+      # Prettier comes from the squads-program-action lockfile, the only npm
+      # package in the repo, so the check uses a pinned version.
+      - name: Install Prettier
+        working-directory: actions/squads-program-action
+        run: npm ci --ignore-scripts
+
+      - name: Check formatting
+        run: actions/squads-program-action/node_modules/.bin/prettier --check .

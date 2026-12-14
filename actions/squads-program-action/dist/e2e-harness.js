@@ -67,7 +67,7 @@ async function setup(rpcUrl, outDir) {
         const signature = await rpc
             .requestAirdrop(signer.address, lamports(100000000000n))
             .send();
-        await waitForConfirmation(rpc, signature);
+        await confirmAirdrop(rpc, signature);
     }
     const programConfig = await fetchProgramConfig(rpc, await squadsPda('program_config'));
     const multisig = await squadsPda('multisig', getAddressEncoder().encode(createKey.signer.address));
@@ -210,33 +210,26 @@ async function executeAccounts(rpc, multisig, transaction) {
 }
 /**
  * Sends `instructions` signed by `signers`, the first of which pays, and
- * returns the signature. Throws with the program logs if the transaction
- * fails.
+ * returns the signature once confirmed. Throws with the program logs if the
+ * transaction fails.
  */
 async function send(rpc, signers, instructions) {
-    const signature = await sendTransaction(rpc, { instructions }, signers, 1000);
-    await waitForConfirmation(rpc, signature);
-    return signature;
+    return sendTransaction(rpc, { instructions }, signers, 1000);
 }
-async function waitForConfirmation(rpc, signature) {
+/** Waits until the airdrop `signature` is confirmed; throws if it failed. */
+async function confirmAirdrop(rpc, signature) {
     for (let attempt = 0; attempt < 60; attempt++) {
-        const transaction = await rpc
-            .getTransaction(signature, {
-            commitment: 'confirmed',
-            encoding: 'json',
-            maxSupportedTransactionVersion: 0
-        })
-            .send();
-        if (transaction) {
-            if (transaction.meta?.err) {
-                console.error(transaction.meta.logMessages?.join('\n'));
-                throw new Error(`Transaction ${signature} failed: ${JSON.stringify(transaction.meta.err, (_, value) => (typeof value === 'bigint' ? value.toString() : value))}`);
-            }
+        const { value: [status] } = await rpc.getSignatureStatuses([signature]).send();
+        if (status?.err) {
+            throw new Error(`Airdrop ${signature} failed`);
+        }
+        if (status?.confirmationStatus === 'confirmed' ||
+            status?.confirmationStatus === 'finalized') {
             return;
         }
         await new Promise((resolve) => setTimeout(resolve, 500));
     }
-    throw new Error(`Transaction ${signature} was not confirmed`);
+    throw new Error(`Airdrop ${signature} was not confirmed`);
 }
 /**
  * Generates a keypair and returns its signer and its 64-byte secret key as

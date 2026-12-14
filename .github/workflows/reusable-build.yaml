@@ -129,7 +129,7 @@ jobs:
       squads_tx: ${{ steps.squads-transaction.outputs.tx }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # A local `uses:` path resolves in the caller's checkout, so the actions are
       # checked out into it at the commit this workflow is running from.

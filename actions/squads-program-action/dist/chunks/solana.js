@@ -1564,6 +1564,44 @@ function decodeFatal(textDecoder, bytes, offset) {
   }
 }
 
+function decodeAccount(encodedAccount, decoder) {
+  try {
+    if ("exists" in encodedAccount && !encodedAccount.exists) {
+      return encodedAccount;
+    }
+    return Object.freeze({ ...encodedAccount, data: decoder.decode(encodedAccount.data) });
+  } catch {
+    throw new SolanaError(SOLANA_ERROR__ACCOUNTS__FAILED_TO_DECODE_ACCOUNT, {
+      address: encodedAccount.address
+    });
+  }
+}
+function parseBase64RpcAccount(address, rpcAccount) {
+  if (!rpcAccount) return Object.freeze({ address, exists: false });
+  const data = getBase64Encoder().encode(rpcAccount.data[0]);
+  return Object.freeze({ ...parseBaseAccount(rpcAccount), address, data, exists: true });
+}
+function parseBaseAccount(rpcAccount) {
+  return Object.freeze({
+    executable: rpcAccount.executable,
+    lamports: rpcAccount.lamports,
+    programAddress: rpcAccount.owner,
+    space: rpcAccount.space
+  });
+}
+
+// src/fetch-account.ts
+async function fetchEncodedAccount(rpc, address, config = {}) {
+  const { abortSignal, ...rpcConfig } = config;
+  const response = await rpc.getAccountInfo(address, { ...rpcConfig, encoding: "base64" }).send({ abortSignal });
+  return parseBase64RpcAccount(address, response.value);
+}
+function assertAccountExists(account) {
+  if (!account.exists) {
+    throw new SolanaError(SOLANA_ERROR__ACCOUNTS__ACCOUNT_NOT_FOUND, { address: account.address });
+  }
+}
+
 // src/crypto.ts
 function assertPRNGIsAvailable() {
   if (typeof globalThis.crypto === "undefined" || typeof globalThis.crypto.getRandomValues !== "function") {
@@ -1874,6 +1912,12 @@ function numberDecoderFactory(input) {
     }
   });
 }
+var getI64Decoder = (config = {}) => numberDecoderFactory({
+  config,
+  get: (view, le) => view.getBigInt64(0, le),
+  name: "i64",
+  size: 8
+});
 var MAX_SHORT_U16_VALUE = 65535;
 var getShortU16Encoder = () => createEncoder({
   getSizeFromValue: (value) => {
@@ -2261,6 +2305,19 @@ function getUnionFixedSize(variants) {
 function getUnionMaxSize(variants) {
   return maxCodecSizes(variants.map((variant) => getMaxSize(variant)));
 }
+function getDiscriminatedUnionDecoder(variants, config = {}) {
+  const discriminatorProperty = config.discriminator ?? "__kind";
+  const prefix = config.size ?? getU8Decoder();
+  return getUnionDecoder(
+    variants.map(
+      ([discriminator, variant]) => transformDecoder(getTupleDecoder([prefix, variant]), ([, value]) => ({
+        [discriminatorProperty]: discriminator,
+        ...value
+      }))
+    ),
+    (bytes, offset) => Number(prefix.read(bytes, offset)[0])
+  );
+}
 
 // src/enum-helpers.ts
 function getEnumStats(constructor) {
@@ -2589,6 +2646,17 @@ function isWritableRole(role) {
 }
 function upgradeRoleToSigner(role) {
   return role | IS_SIGNER_BITMASK;
+}
+
+var maxU64Value = 18446744073709551615n;
+function assertIsLamports(putativeLamports) {
+  if (putativeLamports < 0 || putativeLamports > maxU64Value) {
+    throw new SolanaError(SOLANA_ERROR__LAMPORTS_OUT_OF_RANGE);
+  }
+}
+function lamports(putativeLamports) {
+  assertIsLamports(putativeLamports);
+  return putativeLamports;
 }
 
 // src/transaction-message.ts
@@ -3223,6 +3291,26 @@ async function createPrivateKeyFromBytes(bytes, extractable = false) {
     "sign"
   ]);
 }
+async function getPublicKeyFromPrivateKey(privateKey, _extractable) {
+  assertKeyExporterIsAvailable();
+  if (privateKey.extractable === false) {
+    throw new SolanaError(SOLANA_ERROR__SUBTLE_CRYPTO__CANNOT_EXPORT_NON_EXTRACTABLE_KEY, { key: privateKey });
+  }
+  const jwk = await crypto.subtle.exportKey("jwk", privateKey);
+  return await crypto.subtle.importKey(
+    "jwk",
+    {
+      crv: "Ed25519",
+      ext: true,
+      key_ops: ["verify"],
+      kty: "OKP",
+      x: jwk.x
+    },
+    "Ed25519",
+    true,
+    ["verify"]
+  );
+}
 
 // src/small-order.ts
 var P = 2n ** 255n - 19n;
@@ -3288,6 +3376,23 @@ async function createKeyPairFromBytes(bytes, extractable = false) {
   if (!isValid) {
     throw new SolanaError(SOLANA_ERROR__KEYS__PUBLIC_KEY_MUST_MATCH_PRIVATE_KEY);
   }
+  return { privateKey, publicKey };
+}
+async function createKeyPairFromPrivateKeyBytes(bytes, extractable = false) {
+  const privateKeyPromise = createPrivateKeyFromBytes(bytes, extractable);
+  const [publicKey, privateKey] = await Promise.all([
+    // This nested promise makes things efficient by
+    // creating the public key in parallel with the
+    // second private key creation, if it is needed.
+    (extractable ? privateKeyPromise : createPrivateKeyFromBytes(
+      bytes,
+      true
+      /* extractable */
+    )).then(
+      async (privateKey2) => await getPublicKeyFromPrivateKey(privateKey2)
+    ),
+    privateKeyPromise
+  ]);
   return { privateKey, publicKey };
 }
 
@@ -4719,6 +4824,9 @@ async function createSignerFromKeyPair(keyPair) {
 async function createKeyPairSignerFromBytes(bytes, extractable) {
   return await createSignerFromKeyPair(await createKeyPairFromBytes(bytes, extractable));
 }
+async function createKeyPairSignerFromPrivateKeyBytes(bytes, extractable) {
+  return await createSignerFromKeyPair(await createKeyPairFromPrivateKeyBytes(bytes, extractable));
+}
 
 // src/noop-signer.ts
 function createNoopSigner(address) {
@@ -5281,4 +5389,4 @@ function getSetComputeUnitPriceInstruction(input, config) {
   });
 }
 
-export { getOptionDecoder as $, AccountRole as A, getTransferSolInstruction as B, COMPUTE_BUDGET_PROGRAM_ADDRESS as C, DEFAULT_RPC_CONFIG as D, getExtendInstruction as E, getSetDataInstruction as F, DataSource as G, Format as H, Compression as I, Encoding as J, getAllocateInstruction as K, getWriteInstruction as L, getInitializeInstruction as M, getTransactionDecoder as N, getCompiledTransactionMessageDecoder as O, PROGRAM_METADATA_PROGRAM_ADDRESS as P, getStructEncoder as Q, getU8Encoder as R, getArrayEncoder as S, getU16Encoder as T, getStructDecoder as U, getU8Decoder as V, fixDecoderSize as W, getBytesDecoder as X, getU16Decoder as Y, getU32Decoder as Z, getU64Decoder as _, address as a, getArrayDecoder as a0, upgradeRoleToSigner as a1, isTransactionSigner as a2, transformEncoder as a3, fixEncoderSize as a4, getBytesEncoder as a5, getBooleanEncoder as a6, addEncoderSizePrefix as a7, getU32Encoder as a8, getOptionEncoder as a9, getUtf8Encoder as aa, getBufferDecoder as b, AccountDiscriminator as c, getCloseInstruction as d, getProgramDerivedAddress as e, createAddressWithSeed as f, getAddressDecoder as g, createNoopSigner as h, createRpc as i, createDefaultRpcTransport as j, createSolanaRpcApi as k, getBase64Encoder as l, getTransactionEncoder as m, getCompiledTransactionMessageEncoder as n, isWritableRole as o, isSignerRole as p, getSetComputeUnitPriceInstruction as q, getSetComputeUnitLimitInstruction as r, signBytes as s, getBase64Decoder as t, getAddressEncoder as u, getU64Encoder as v, bs58 as w, createKeyPairSignerFromBytes as x, findCanonicalPda as y, ACCOUNT_HEADER_LENGTH as z };
+export { getUnitDecoder as $, AccountRole as A, getTransferSolInstruction as B, COMPUTE_BUDGET_PROGRAM_ADDRESS as C, DEFAULT_RPC_CONFIG as D, getExtendInstruction as E, getSetDataInstruction as F, DataSource as G, Format as H, Compression as I, Encoding as J, getAllocateInstruction as K, getWriteInstruction as L, getInitializeInstruction as M, getTransactionDecoder as N, getCompiledTransactionMessageDecoder as O, PROGRAM_METADATA_PROGRAM_ADDRESS as P, getStructEncoder as Q, getU8Encoder as R, getArrayEncoder as S, getU16Encoder as T, getStructDecoder as U, getU8Decoder as V, addDecoderSizePrefix as W, getU32Decoder as X, getBytesDecoder as Y, getDiscriminatedUnionDecoder as Z, getI64Decoder as _, address as a, getOptionEncoder as a0, addEncoderSizePrefix as a1, getU32Encoder as a2, getUtf8Encoder as a3, getArrayDecoder as a4, fixDecoderSize as a5, getU16Decoder as a6, getU64Decoder as a7, getOptionDecoder as a8, assertAccountExists as a9, fetchEncodedAccount as aa, decodeAccount as ab, upgradeRoleToSigner as ac, isTransactionSigner as ad, transformEncoder as ae, fixEncoderSize as af, getBytesEncoder as ag, getBooleanEncoder as ah, lamports as ai, createKeyPairSignerFromPrivateKeyBytes as aj, getBufferDecoder as b, AccountDiscriminator as c, getCloseInstruction as d, getProgramDerivedAddress as e, createAddressWithSeed as f, getAddressDecoder as g, createNoopSigner as h, createRpc as i, createDefaultRpcTransport as j, createSolanaRpcApi as k, getBase64Encoder as l, getTransactionEncoder as m, getCompiledTransactionMessageEncoder as n, isWritableRole as o, isSignerRole as p, getSetComputeUnitPriceInstruction as q, getSetComputeUnitLimitInstruction as r, signBytes as s, getBase64Decoder as t, getAddressEncoder as u, getU64Encoder as v, bs58 as w, createKeyPairSignerFromBytes as x, findCanonicalPda as y, ACCOUNT_HEADER_LENGTH as z };

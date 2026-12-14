@@ -140,10 +140,10 @@ jobs:
 
       - name: Approve and execute as a multisig member
         env:
-          RPC_URL: ${{ steps.net.outputs.rpc-url }}
+          RPC_URL: ${{ steps.net.outputs.kit-rpc-url }}
           MULTISIG: ${{ steps.net.outputs.multisig }}
           APPROVER_KEYPAIR_FILE: ${{ steps.net.outputs.approver-keypair-file }}
-        run: node e2e/harness.mjs approve-execute "$RPC_URL" "$MULTISIG" "$APPROVER_KEYPAIR_FILE"
+        run: node actions/squads-program-action/dist/e2e-harness.js approve-execute "$RPC_URL" "$MULTISIG" "$APPROVER_KEYPAIR_FILE"
 
       - name: Check the upgrade on-chain
         env:
@@ -188,10 +188,10 @@ jobs:
 
       - name: Approve and execute the close
         env:
-          RPC_URL: ${{ steps.net.outputs.rpc-url }}
+          RPC_URL: ${{ steps.net.outputs.kit-rpc-url }}
           MULTISIG: ${{ steps.net.outputs.multisig }}
           APPROVER_KEYPAIR_FILE: ${{ steps.net.outputs.approver-keypair-file }}
-        run: node e2e/harness.mjs approve-execute "$RPC_URL" "$MULTISIG" "$APPROVER_KEYPAIR_FILE"
+        run: node actions/squads-program-action/dist/e2e-harness.js approve-execute "$RPC_URL" "$MULTISIG" "$APPROVER_KEYPAIR_FILE"
 
       - name: Check the spare buffer was closed
         env:

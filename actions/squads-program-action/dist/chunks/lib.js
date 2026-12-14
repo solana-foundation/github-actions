@@ -1128,4 +1128,4 @@ async function closeBuffers({ rpc, multisig: multisigAddress, buffers, keypair, 
     return undefined;
 }
 
-export { closeBuffers as c, main as m };
+export { SQUADS_PROGRAM_ID as S, createRpcClient as a, getProposalPda as b, closeBuffers as c, getTransactionPda as d, getVaultPda as g, main as m, sendTransaction as s };

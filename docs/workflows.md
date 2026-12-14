@@ -3,7 +3,7 @@
 This repository provides GitHub workflows that automatically build, verify, and deploy solana programs including their IDL uploads.
 These workflows use the [actions in this repository](../readme.md) and combine them into an easy to use workflow. 
 There is also squads multisig support which is highly recommended to be used.
-For the workflow you just need to set `use-squads` to true and add the needed secrets to use the [squads program action](../squads-program-action/README.md) automatically.
+For the workflow you just need to set `use-squads` to true and add the needed secrets to use the [squads program action](../actions/squads-program-action/README.md) automatically.
 
 ### Migrating from github-workflows
 
@@ -17,7 +17,7 @@ uses: solana-foundation/github-actions/.github/workflows/reusable-build.yaml@<re
 uses: solana-foundation/github-actions/.github/workflows/reusable-build.yaml@<release-tag-or-commit-sha>
 ```
 
-The Squads action moved the same way, from `solana-foundation/squads-program-action@v0.5.2` to `solana-foundation/github-actions/squads-program-action@<release-tag-or-commit-sha>`. References to `solana-developers/*` need the same update.
+The Squads action moved the same way, from `solana-foundation/squads-program-action@v0.5.2` to `solana-foundation/github-actions/actions/squads-program-action@<release-tag-or-commit-sha>`. References to `solana-developers/*` need the same update.
 
 ### Features
 
@@ -232,7 +232,7 @@ Optional inputs:
 
 ### CU benchmark
 
-`cu-benchmark.yml` runs a program's compute-unit benchmark on every pull request and posts the per-instruction deltas against `main` as a comment, using [`cu-benchmark`](../cu-benchmark/README.md).
+`cu-benchmark.yml` runs a program's compute-unit benchmark on every pull request and posts the per-instruction deltas against `main` as a comment, using [`cu-benchmark`](../actions/cu-benchmark/README.md).
 
 It runs in two jobs, so the code under test never holds a token that can write to the pull request:
 

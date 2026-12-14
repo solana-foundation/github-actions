@@ -7,9 +7,11 @@ It is highly recommended to use the squads integration for program deployments.
 
 | Path | What it is | Docs |
 | --- | --- | --- |
-| `<action>/action.yaml` | Composite actions for building, verifying, deploying and publishing | This file |
+| `actions/<action>/action.yaml` | Composite actions for building, verifying, deploying and publishing | This file |
 | `.github/workflows/` | Reusable workflows that combine the actions | [docs/workflows.md](docs/workflows.md) |
-| `squads-program-action/` | Action that creates the Squads multisig upgrade transaction | [squads-program-action/README.md](squads-program-action/README.md) |
+| `actions/squads-program-action/` | Action that creates the Squads multisig upgrade transaction | [actions/squads-program-action/README.md](actions/squads-program-action/README.md) |
+
+> **Action paths:** Actions live under `actions/`. Reference them as `solana-foundation/github-actions/actions/<action>@<release-tag-or-commit-sha>`. Releases before this layout used `solana-foundation/github-actions/<action>@...`; those tags and commit SHAs keep working, but upgrading to a newer release means adding `actions/` to the path. Reusable workflow paths (`.github/workflows/...`) did not change.
 
 The reusable workflows and the Squads action used to live in `solana-foundation/github-workflows` and `solana-foundation/squads-program-action`. Those repositories keep serving their existing tags, and new releases are published from this one.
 
@@ -137,7 +139,7 @@ Single crate:
   working-directory: path/to/package
   run: cargo build
 
-- uses: solana-foundation/github-actions/cargo-publish@<release-tag-or-commit-sha>
+- uses: solana-foundation/github-actions/actions/cargo-publish@<release-tag-or-commit-sha>
   with:
     package: my-crate
     working-directory: path/to/package
@@ -152,7 +154,7 @@ Workspace package:
   working-directory: path/to/workspace
   run: cargo build --workspace
 
-- uses: solana-foundation/github-actions/cargo-publish@<release-tag-or-commit-sha>
+- uses: solana-foundation/github-actions/actions/cargo-publish@<release-tag-or-commit-sha>
   with:
     package: my-workspace-crate
     working-directory: path/to/workspace
@@ -169,7 +171,7 @@ Generated client:
   working-directory: path/to/generated-crate
   run: cargo build
 
-- uses: solana-foundation/github-actions/cargo-publish@<release-tag-or-commit-sha>
+- uses: solana-foundation/github-actions/actions/cargo-publish@<release-tag-or-commit-sha>
   with:
     package: my-generated-crate
     working-directory: path/to/generated-crate
@@ -229,7 +231,7 @@ Single package:
 - name: Build package
   run: pnpm --filter "@scope/my-package" build
 
-- uses: solana-foundation/github-actions/npm-publish@<release-tag-or-commit-sha>
+- uses: solana-foundation/github-actions/actions/npm-publish@<release-tag-or-commit-sha>
   with:
     package: "@scope/my-package"
     package-directory: clients/typescript
@@ -249,7 +251,7 @@ Generated client:
 - name: Build generated client
   run: pnpm --filter "@scope/my-client" build
 
-- uses: solana-foundation/github-actions/npm-publish@<release-tag-or-commit-sha>
+- uses: solana-foundation/github-actions/actions/npm-publish@<release-tag-or-commit-sha>
   with:
     package: "@scope/my-client"
     package-directory: clients/typescript
@@ -361,7 +363,7 @@ Pin this action to a released tag or commit SHA instead of `main`.
 
 ```yaml
 - name: Prepare Squads release buffers
-  uses: solana-foundation/github-actions/prepare-squads-release@<release-tag-or-commit-sha>
+  uses: solana-foundation/github-actions/actions/prepare-squads-release@<release-tag-or-commit-sha>
   with:
     program: ${{ env.PROGRAM }}
     program-id: ${{ env.PROGRAM_ID }}

@@ -29,16 +29,16 @@ jobs:
           path: .solana-foundation-github-actions
           persist-credentials: false
 
-      - uses: ./.solana-foundation-github-actions/extract-versions
+      - uses: ./.solana-foundation-github-actions/actions/extract-versions
         id: versions
 
-      - uses: ./.solana-foundation-github-actions/setup-all
+      - uses: ./.solana-foundation-github-actions/actions/setup-all
         with:
           solana_version: ${{ steps.versions.outputs.solana_version }}
           anchor_version: ${{ steps.versions.outputs.anchor_version }}
           node_version: 24
 
-      - uses: ./.solana-foundation-github-actions/run-tests
+      - uses: ./.solana-foundation-github-actions/actions/run-tests
         with:
           solana_version: ${{ steps.versions.outputs.solana_version }}
           anchor_version: ${{ steps.versions.outputs.anchor_version }}

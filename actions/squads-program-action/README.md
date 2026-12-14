@@ -5,7 +5,7 @@ This action creates and submits a multisig transaction that includes program
 upgrade, optional IDL update, and optional PDA verification.
 
 The easiest way to use this squads action is to use the
-[reusable workflow](../docs/workflows.md) which will automatically handle the
+[reusable workflow](../../docs/workflows.md) which will automatically handle the
 build, upload, and verify steps.
 
 ## Features
@@ -23,7 +23,7 @@ build, upload, and verify steps.
 ## Usage
 
 ```yaml
-- uses: solana-foundation/github-actions/squads-program-action@<release-tag-or-commit-sha>
+- uses: solana-foundation/github-actions/actions/squads-program-action@<release-tag-or-commit-sha>
   with:
     # Required: RPC URL for Solana
     rpc: ${{ secrets.RPC_URL }}
@@ -91,7 +91,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: solana-foundation/github-actions/squads-program-action@<release-tag-or-commit-sha>
+      - uses: solana-foundation/github-actions/actions/squads-program-action@<release-tag-or-commit-sha>
         with:
           rpc: ${{ secrets.RPC_URL }}
           program: BhV84MZrRnEvtWLdWMRJGJr1GbusxfVMHAwc3pq92g4z
@@ -124,7 +124,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: solana-foundation/github-actions/write-metadata-buffer@<release-tag-or-commit-sha>
+      - uses: solana-foundation/github-actions/actions/write-metadata-buffer@<release-tag-or-commit-sha>
         id: metadata-buffer
         with:
           idl-path: ./target/idl/my_program.json
@@ -132,7 +132,7 @@ jobs:
           keypair: ${{ secrets.DEPLOYER_KEYPAIR }}
           buffer-authority: ${{ secrets.SQUADS_VAULT }}
 
-      - uses: solana-foundation/github-actions/squads-program-action@<release-tag-or-commit-sha>
+      - uses: solana-foundation/github-actions/actions/squads-program-action@<release-tag-or-commit-sha>
         with:
           rpc: ${{ secrets.RPC_URL }}
           program: BhV84MZrRnEvtWLdWMRJGJr1GbusxfVMHAwc3pq92g4z
@@ -153,7 +153,7 @@ multisig member imports the output into the
 import, one approval.
 
 ```yaml
-- uses: solana-foundation/github-actions/squads-program-action@<release-tag-or-commit-sha>
+- uses: solana-foundation/github-actions/actions/squads-program-action@<release-tag-or-commit-sha>
   id: export-squads-tx
   with:
     rpc: ${{ secrets.RPC_URL }}
@@ -220,4 +220,4 @@ To contribute or modify this action:
 ## Publishing a New Release
 
 This action is released together with the rest of the repository, under one
-version. See [Releasing](../readme.md#releasing).
+version. See [Releasing](../../readme.md#releasing).

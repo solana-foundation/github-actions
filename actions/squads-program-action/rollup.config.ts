@@ -60,10 +60,13 @@ const config = {
     }),
     // tsconfig.json sets noEmit and covers tests and config files for the
     // editor, eslint and jest; the bundle compiles only src/. Nothing imports
-    // this package, so type declarations in dist/ would go unused.
+    // this package, so type declarations in dist/ would go unused. tsconfig.json
+    // sets allowJs, so without an explicit outDir the plugin picks a temporary
+    // one outside dist/ and rejects it.
     typescript({
       include: ['src/**/*.ts'],
       noEmit: false,
+      outDir: 'dist',
       declaration: false,
       sourceMap: false
     }),

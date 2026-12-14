@@ -21,6 +21,7 @@ export const SQUADS_PROGRAM_ID = SQUADS_MULTISIG_PROGRAM_PROGRAM_ADDRESS
 const SEED_PREFIX = Buffer.from('multisig')
 const SEED_VAULT = Buffer.from('vault')
 const SEED_TRANSACTION = Buffer.from('transaction')
+const SEED_PROPOSAL = Buffer.from('proposal')
 
 export async function getVaultPda(
   multisigPda: Address,
@@ -49,6 +50,23 @@ export async function getTransactionPda(
       getAddressEncoder().encode(multisigPda),
       SEED_TRANSACTION,
       getU64Encoder().encode(index)
+    ]
+  })
+  return pda
+}
+
+export async function getProposalPda(
+  multisigPda: Address,
+  transactionIndex: bigint
+): Promise<Address> {
+  const [pda] = await getProgramDerivedAddress({
+    programAddress: SQUADS_PROGRAM_ID,
+    seeds: [
+      SEED_PREFIX,
+      getAddressEncoder().encode(multisigPda),
+      SEED_TRANSACTION,
+      getU64Encoder().encode(transactionIndex),
+      SEED_PROPOSAL
     ]
   })
   return pda

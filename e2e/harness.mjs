@@ -117,9 +117,9 @@ async function setup(rpcUrl, outDir) {
 
 /**
  * Creates the proposal for the multisig's most recent vault transaction (as a
- * member does in the Squads UI), then approves and executes it as the
- * approver. Fails if any of these transactions fail or the proposal does not
- * end up executed.
+ * member does in the Squads UI) unless it already exists, then approves and
+ * executes it as the approver. Fails if any of these transactions fail or the
+ * proposal does not end up executed.
  */
 async function approveExecute(rpcUrl, multisigAddress, approverFile) {
   const connection = new Connection(rpcUrl, 'confirmed')
@@ -134,14 +134,22 @@ async function approveExecute(rpcUrl, multisigAddress, approverFile) {
   const transactionIndex = BigInt(account.transactionIndex.toString())
   console.log(`Approving and executing transaction ${transactionIndex}`)
 
-  const proposalSignature = await multisig.rpc.proposalCreate({
-    connection,
-    feePayer: approver,
-    creator: approver,
+  const [proposalPda] = multisig.getProposalPda({
     multisigPda,
     transactionIndex
   })
-  await confirm(connection, proposalSignature)
+  // The close-buffer flow creates its proposal; the upgrade flow leaves that
+  // to a member.
+  if (!(await connection.getAccountInfo(proposalPda))) {
+    const proposalSignature = await multisig.rpc.proposalCreate({
+      connection,
+      feePayer: approver,
+      creator: approver,
+      multisigPda,
+      transactionIndex
+    })
+    await confirm(connection, proposalSignature)
+  }
 
   const approveSignature = await multisig.rpc.proposalApprove({
     connection,
@@ -175,10 +183,6 @@ async function approveExecute(rpcUrl, multisigAddress, approverFile) {
   )
   await confirm(connection, executeSignature)
 
-  const [proposalPda] = multisig.getProposalPda({
-    multisigPda,
-    transactionIndex
-  })
   const proposal = await multisig.accounts.Proposal.fromAccountAddress(
     connection,
     proposalPda

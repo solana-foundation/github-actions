@@ -503,7 +503,9 @@ async function createMetadataInstructions(
 
 // Same as Anchor's `idlAddress`: derived with seed "anchor:idl" from the
 // program's PDA with no seeds.
-async function getAnchorIdlAddress(programId: Address): Promise<Address> {
+export async function getAnchorIdlAddress(
+  programId: Address
+): Promise<Address> {
   const [base] = await getProgramDerivedAddress({
     programAddress: programId,
     seeds: []

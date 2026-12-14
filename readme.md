@@ -415,22 +415,24 @@ After the action completes, use the program buffer from the job summary when cre
 - [ ] Add to solana helpers or mucho -> release
 - [ ] Write guide and record video
 
-## Close Buffer in case of failure
+## Close Buffers Held by the Multisig
 
-There may the occasions where the release flow fails in between writing the program buffer and the program deploy in squads.
-In that case you may want to close a buffer that was already transferred authority to your multisig.
-You can do that using the following command:
+Buffers whose authority was handed to your Squads vault can only be closed by a multisig proposal. This happens when the release flow fails between writing a buffer and executing the upgrade, and after every successful upgrade for the IDL buffers: the upgrade consumes the program buffer, but the program-metadata and Anchor IDL buffers stay open and keep their rent.
+
+Run the bundled command line from a clone; it needs Node 24 and no install:
 
 ```bash
-solana program show --buffers --buffer-authority <You multisig vault address>
+solana program show --buffers --buffer-authority <your multisig vault address>
 
-npx ts-node scripts/squad-closebuffer.ts \
+node actions/squads-program-action/dist/cli.js \
  --rpc "https://api.mainnet-beta.solana.com" \
  --multisig "FJviNjW3L2u2kR4TPxzUNpfe2ZjrULCRhQwWEu3LGzny" \
  --buffer "7SGJSG8aoZj39NeAkZvbUvsPDMRcUUrhRhPzgzKv7743" \
- --keypair ~/.config/solana/id.json \
- --program "BhV84MZrRnEvtWLdWMRJGJr1GbusxfVMHAwc3pq92g4z"
+ --buffer "<metadata or Anchor IDL buffer>" \
+ --keypair ~/.config/solana/id.json
 ```
+
+It creates the vault transaction and its proposal; members then approve and execute it in the Squads UI. The rent goes to the vault unless you pass `--recipient`. Use `--export` instead of `--keypair` to print the transaction for the Squads transaction builder, so no member keypair is needed on the machine.
 
 ## Releasing
 

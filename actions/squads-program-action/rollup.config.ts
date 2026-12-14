@@ -6,11 +6,39 @@ import typescript from '@rollup/plugin-typescript'
 import json from '@rollup/plugin-json'
 import replace from '@rollup/plugin-replace'
 
+// Splits shared code out of the entry files, so each file in dist/ has one
+// job and a diff in dist/ shows which layer changed.
+function manualChunks(id: string) {
+  const path = id.replace(/\\/g, '/')
+  if (path.includes('/node_modules/')) {
+    // @actions/core and its HTTP stack; only the action loads these.
+    if (/\/node_modules\/(@actions|@fastify|undici|tunnel)\//.test(path)) {
+      return 'actions'
+    }
+    if (/\/node_modules\/(@solana|@solana-program|bs58|base-x)\//.test(path)) {
+      return 'solana'
+    }
+    return 'vendor'
+  }
+  if (path.includes('/src/generated/')) return 'squads-client'
+  // Entry-specific modules stay in their entry file.
+  if (/\/src\/(index|main|cli|close-buffer-cli)\.ts$/.test(path)) {
+    return undefined
+  }
+  if (path.includes('/src/')) return 'lib'
+  return undefined
+}
+
 const config = {
-  input: 'src/index.ts',
+  // dist/index.js runs the action; dist/cli.js is the close-buffer command
+  // line. Both are committed so the CLI runs from a clone without installing.
+  input: { index: 'src/index.ts', cli: 'src/cli.ts' },
   output: {
     esModule: true,
-    file: 'dist/index.js',
+    dir: 'dist',
+    entryFileNames: '[name].js',
+    chunkFileNames: 'chunks/[name].js',
+    manualChunks,
     format: 'es',
     // The runner doesn't enable source maps, so they would only add weight to
     // the committed bundle.

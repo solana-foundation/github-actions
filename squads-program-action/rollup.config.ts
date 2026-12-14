@@ -12,7 +12,9 @@ const config = {
     esModule: true,
     file: 'dist/index.js',
     format: 'es',
-    sourcemap: true
+    // The runner doesn't enable source maps, so they would only add weight to
+    // the committed bundle.
+    sourcemap: false
   },
   plugins: [
     replace({
@@ -22,7 +24,8 @@ const config = {
         __dirname: 'import.meta.url'
       }
     }),
-    typescript(),
+    // Nothing imports this package, so type declarations in dist/ go unused.
+    typescript({ declaration: false, sourceMap: false }),
     nodeResolve({
       preferBuiltins: true,
       exportConditions: ['node']

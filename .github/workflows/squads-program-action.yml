@@ -75,7 +75,8 @@ jobs:
         run: npm run bundle
 
       # dist/index.js is what runs when the action is used, so it has to match
-      # what the sources build to.
+      # what the sources build to. git status also catches build outputs that
+      # were never committed, which git diff alone would miss.
       - name: Compare Directories
         id: diff
         run: |
@@ -84,8 +85,9 @@ jobs:
             ls -la ./
             exit 1
           fi
-          if [ "$(git diff --ignore-space-at-eol --text dist/ | wc -l)" -gt "0" ]; then
+          if [ -n "$(git status --porcelain dist/)" ]; then
             echo "Detected uncommitted changes after build. See status below:"
+            git status --short dist/
             git diff --ignore-space-at-eol --text dist/
             exit 1
           fi

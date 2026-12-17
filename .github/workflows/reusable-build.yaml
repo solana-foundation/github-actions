@@ -214,9 +214,9 @@ jobs:
             exit 1
           fi
 
-      # The deploy keys and RPC URLs are not set here. Every later step could
-      # read them, including the program build and its dependencies' build
-      # scripts, so each signing step selects its own instead.
+      # Only public values go in $GITHUB_ENV. Every later step can read it,
+      # including the program build and its dependencies' build scripts, so
+      # each signing step selects its own deploy key and RPC URL.
       - name: Set deployment variables
         env:
           NETWORK: ${{ inputs.network }}

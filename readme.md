@@ -95,6 +95,10 @@ Customize the workflow to your needs!
   - Inputs:
     - `program`: Program name to build
     - `features`: Optional Cargo features to enable
+    - `base-image`: Optional solana-verify `--base-image`
+    - `arch`: Optional solana-verify `--arch`; use `v3` for mainnet deploys, which reject SBPF v0-v2 (SIMD-0500)
+    - `cargo-build-sbf-args`: Optional extra `cargo build-sbf` arguments, for example `--tools-version v1.54`
+    - Pass the same `base-image`, `features`, `arch` and `cargo-build-sbf-args` to `verify-build` so the verify PDA matches the built program
 
 ### Cargo Publishing
 

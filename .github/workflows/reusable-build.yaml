@@ -72,7 +72,7 @@ on:
         required: false
         default: ""
       arch:
-        description: "solana-verify --arch for the verified build and verify PDA (v3 for mainnet deploys, SIMD-0500)"
+        description: "solana-verify --arch for the verified build and verify PDA"
         type: string
         required: false
         default: ""

@@ -51,15 +51,13 @@ inputs:
     required: false
     default: ""
   arch:
-    description:
-      "solana-verify --arch (v0, v1, v2, v3). Must match build-verified. Empty uses the
-      solana-verify default. Mainnet rejects SBPF v0-v2 deploys (SIMD-0500)."
+    description: "Override solana-verify's --arch. Must match
+      build-verified to keep the verify-PDA aligned with the built .so."
     required: false
     default: ""
   cargo-build-sbf-args:
-    description: 'Extra cargo build-sbf arguments, passed as one string to
-      solana-verify --cargo-build-sbf-args (for example
-      "--tools-version v1.54").'
+    description: "Override solana-verify's --cargo-build-sbf-args. Must match
+      build-verified to keep the verify-PDA aligned with the built .so."
     required: false
     default: ""
   export-encoding:

@@ -14,10 +14,11 @@ inputs:
     required: false
     default: ""
   arch:
-    description: "Override solana-verify's --arch. Pass the same value
+    description:
+      "solana-verify --arch. Empty omits the flag. Pass the same value
       to verify-build to keep the verify-PDA aligned."
     required: false
-    default: ""
+    default: "v3"
   cargo-build-sbf-args:
     description:
       "Override solana-verify's --cargo-build-sbf-args. Pass the same value

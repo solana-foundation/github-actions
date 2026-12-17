@@ -51,10 +51,10 @@ inputs:
     required: false
     default: ""
   arch:
-    description: "Override solana-verify's --arch. Must match
+    description: "solana-verify --arch. Empty omits the flag. Must match
       build-verified to keep the verify-PDA aligned with the built .so."
     required: false
-    default: ""
+    default: "v3"
   cargo-build-sbf-args:
     description: "Override solana-verify's --cargo-build-sbf-args. Must match
       build-verified to keep the verify-PDA aligned with the built .so."

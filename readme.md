@@ -96,7 +96,7 @@ Customize the workflow to your needs!
     - `program`: Program name to build
     - `features`: Optional Cargo features to enable
     - `base-image`: Optional solana-verify `--base-image`
-    - `arch`: Optional solana-verify `--arch`
+    - `arch`: solana-verify `--arch`, default `v3`; empty omits the flag
     - `cargo-build-sbf-args`: Optional solana-verify `--cargo-build-sbf-args`
     - Pass the same `base-image`, `features`, `arch` and `cargo-build-sbf-args` to `verify-build` so the verify PDA matches the built program
 

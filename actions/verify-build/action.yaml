@@ -73,12 +73,13 @@ runs:
   using: "composite"
   steps:
     - name: Write keypair
+      id: keypair
       shell: bash
-      run: |
-        echo "$DEPLOY_KEYPAIR" > ./deploy-keypair.json
-        chmod 600 ./deploy-keypair.json
       env:
         DEPLOY_KEYPAIR: ${{ inputs.keypair }}
+      run: |
+        path=$("$GITHUB_ACTION_PATH/../../scripts/write-key-file.sh" DEPLOY_KEYPAIR)
+        echo "path=$path" >> "$GITHUB_OUTPUT"
 
     - name: Debug Environment
       shell: bash
@@ -110,6 +111,7 @@ runs:
         PROGRAM: ${{ inputs.program }}
         REPO_URL: ${{ inputs.repo-url }}
         REMOTE_URL: ${{ inputs.remote-url }}
+        KEYPAIR_PATH: ${{ steps.keypair.outputs.path }}
       run: |
         ARGS=""
 
@@ -151,7 +153,7 @@ runs:
           --program-id "$PROGRAM_ID" \
           --url "$RPC_URL" \
           --library-name "$PROGRAM" \
-          -k ./deploy-keypair.json \
+          -k "$KEYPAIR_PATH" \
           $ARGS \
           "${BUILD_ARGS[@]}" \
           "$REPO_URL" \
@@ -164,7 +166,7 @@ runs:
         elif [ "$NETWORK" != "mainnet" ] && ! grep -q -- '--remote-url' <<< "$(solana-verify remote --help)"; then
           echo "This solana-verify submits remote jobs only on mainnet; skipping remote submit-job on '$NETWORK'."
         else
-          UPLOADER=$(solana-keygen pubkey ./deploy-keypair.json)
+          UPLOADER=$(solana-keygen pubkey "$KEYPAIR_PATH")
           echo "Queuing remote verify job for program $PROGRAM_ID (uploader $UPLOADER)"
           solana-verify remote submit-job \
             --program-id "$PROGRAM_ID" \
@@ -240,7 +242,10 @@ runs:
     - name: Cleanup keypair
       shell: bash
       if: always()
-      run: rm -f ./deploy-keypair.json
+      env:
+        KEYPAIR_PATH: ${{ steps.keypair.outputs.path }}
+      run: |
+        [ -z "$KEYPAIR_PATH" ] || rm -f "$KEYPAIR_PATH"
 
 outputs:
   pda_tx:

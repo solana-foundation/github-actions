@@ -17,27 +17,40 @@ inputs:
 runs:
   using: "composite"
   steps:
-    - run: echo "$DEPLOY_KEYPAIR" > ./deploy-keypair.json && chmod 600 ./deploy-keypair.json
+    - name: Write keypair
+      id: keypair
       shell: bash
       env:
         DEPLOY_KEYPAIR: ${{ inputs.keypair }}
+      run: |
+        path=$("$GITHUB_ACTION_PATH/../../scripts/write-key-file.sh" DEPLOY_KEYPAIR)
+        echo "path=$path" >> "$GITHUB_OUTPUT"
 
     - name: Upload IDL
       uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
+      env:
+        PROGRAM_ID: ${{ inputs.program-id }}
+        RPC_URL: ${{ inputs.rpc-url }}
+        IDL_BUFFER: ${{ inputs.idl-buffer }}
+        KEYPAIR_PATH: ${{ steps.keypair.outputs.path }}
       with:
         timeout_minutes: 10
         max_attempts: 50
         shell: bash
         command: |
-          echo "Checking if IDL exists for program ${{ inputs.program-id }}"
-          if ! anchor idl fetch ${{ inputs.program-id }} --provider.cluster ${{ inputs.rpc-url }} > /dev/null 2>&1; then
+          echo "Checking if IDL exists for program $PROGRAM_ID"
+          if ! anchor idl fetch "$PROGRAM_ID" --provider.cluster "$RPC_URL" > /dev/null 2>&1; then
             echo "IDL not found, initializing..."
-            anchor idl init --filepath ./target/idl/${{ env.PROGRAM_NAME }}.json ${{ inputs.program-id }} --provider.cluster ${{ inputs.rpc-url }} --provider.wallet ./deploy-keypair.json
+            anchor idl init --filepath "./target/idl/$PROGRAM_NAME.json" "$PROGRAM_ID" --provider.cluster "$RPC_URL" --provider.wallet "$KEYPAIR_PATH"
           else
             echo "IDL found, setting buffer..."
-            anchor idl set-buffer --buffer ${{ inputs.idl-buffer }} ${{ inputs.program-id }} --provider.cluster ${{ inputs.rpc-url }} --provider.wallet ./deploy-keypair.json
+            anchor idl set-buffer --buffer "$IDL_BUFFER" "$PROGRAM_ID" --provider.cluster "$RPC_URL" --provider.wallet "$KEYPAIR_PATH"
           fi
 
-    - run: rm ./deploy-keypair.json
-      shell: bash
+    - name: Cleanup
       if: always()
+      shell: bash
+      env:
+        KEYPAIR_PATH: ${{ steps.keypair.outputs.path }}
+      run: |
+        [ -z "$KEYPAIR_PATH" ] || rm -f "$KEYPAIR_PATH"

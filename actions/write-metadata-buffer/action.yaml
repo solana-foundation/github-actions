@@ -39,26 +39,34 @@ runs:
   using: "composite"
   steps:
     - name: Write keypair
+      id: keypair
       shell: bash
-      run: echo "$DEPLOY_KEYPAIR" > ./deploy-keypair.json && chmod 600 ./deploy-keypair.json
       env:
         DEPLOY_KEYPAIR: ${{ inputs.keypair }}
+      run: |
+        path=$("$GITHUB_ACTION_PATH/../../scripts/write-key-file.sh" DEPLOY_KEYPAIR)
+        echo "path=$path" >> "$GITHUB_OUTPUT"
 
     - name: Create metadata buffer
       id: create-buffer
       uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
+      env:
+        IDL_PATH: ${{ inputs.idl-path }}
+        RPC_URL: ${{ inputs.rpc-url }}
+        PRIORITY_FEES: ${{ inputs.priority-fees }}
+        KEYPAIR_PATH: ${{ steps.keypair.outputs.path }}
       with:
         timeout_minutes: 10
         max_attempts: 3
         shell: bash
         command: |
-          echo "Creating program-metadata buffer from ${{ inputs.idl-path }}..."
+          echo "Creating program-metadata buffer from $IDL_PATH..."
 
           OUTPUT=$(NO_COLOR=1 npx @solana-program/program-metadata@0.11.0 create-buffer \
-            "${{ inputs.idl-path }}" \
-            --keypair ./deploy-keypair.json \
-            --rpc "${{ inputs.rpc-url }}" \
-            --priority-fees ${{ inputs.priority-fees }} 2>&1)
+            "$IDL_PATH" \
+            --keypair "$KEYPAIR_PATH" \
+            --rpc "$RPC_URL" \
+            --priority-fees "$PRIORITY_FEES" 2>&1)
 
           echo "$OUTPUT"
 
@@ -74,8 +82,8 @@ runs:
           fi
 
           if ! NO_COLOR=1 npx @solana-program/program-metadata@0.11.0 fetch-buffer "$BUFFER" \
-            --keypair ./deploy-keypair.json \
-            --rpc "${{ inputs.rpc-url }}" \
+            --keypair "$KEYPAIR_PATH" \
+            --rpc "$RPC_URL" \
             --raw >/dev/null 2>&1; then
             echo "Error: Metadata buffer $BUFFER was not found after create-buffer"
             exit 1
@@ -87,21 +95,25 @@ runs:
     - name: Prefund metadata account rent
       if: steps.create-buffer.outputs.buffer != '' && inputs.prefund-account == 'true' && inputs.program-id != ''
       uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
+      env:
+        BUFFER: ${{ steps.create-buffer.outputs.buffer }}
+        RPC: ${{ inputs.rpc-url }}
+        SEED: ${{ inputs.seed }}
+        PROGRAM_ID: ${{ inputs.program-id }}
+        KEYPAIR_PATH: ${{ steps.keypair.outputs.path }}
       with:
         timeout_minutes: 5
         max_attempts: 3
         shell: bash
         command: |
           set -euo pipefail
-          BUFFER="${{ steps.create-buffer.outputs.buffer }}"
-          RPC="${{ inputs.rpc-url }}"
           echo "Pre-funding metadata PDA rent from deployer (so Squads needs no SystemProgram.transfer)..."
 
           # Canonical program-metadata PDA = findPDA([program, seed padded to 16 bytes], ProgM6...)
           # Encode the seed as 16-byte, zero-right-padded hex so it matches the program's fixed seed length.
-          SEED_HEX=$(printf '%s' "${{ inputs.seed }}" | od -An -tx1 | tr -d ' \n' | awk '{ s=$0; while (length(s) < 32) s=s"0"; print s }')
+          SEED_HEX=$(printf '%s' "$SEED" | od -An -tx1 | tr -d ' \n' | awk '{ s=$0; while (length(s) < 32) s=s"0"; print s }')
           PDA=$(solana find-program-derived-address ProgM6JCCvbYkfKqJYHePx4xxSUSqJp7rh8Lyv7nk7S \
-            "pubkey:${{ inputs.program-id }}" "hex:$SEED_HEX")
+            "pubkey:$PROGRAM_ID" "hex:$SEED_HEX")
           if [ -z "$PDA" ]; then
             echo "Error: failed to derive metadata PDA"
             exit 1
@@ -136,8 +148,8 @@ runs:
 
           AMOUNT_SOL=$(awk "BEGIN { printf \"%.9f\", $SHORTFALL / 1000000000 }")
           solana transfer "$PDA" "$AMOUNT_SOL" \
-            --from ./deploy-keypair.json \
-            --keypair ./deploy-keypair.json \
+            --from "$KEYPAIR_PATH" \
+            --keypair "$KEYPAIR_PATH" \
             --url "$RPC" \
             --allow-unfunded-recipient
           echo "Pre-funded $SHORTFALL lamports ($AMOUNT_SOL SOL) -> $PDA"
@@ -151,21 +163,29 @@ runs:
     - name: Transfer buffer authority
       if: steps.create-buffer.outputs.buffer != ''
       uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
+      env:
+        BUFFER: ${{ steps.create-buffer.outputs.buffer }}
+        NEW_AUTHORITY: ${{ inputs.buffer-authority }}
+        RPC_URL: ${{ inputs.rpc-url }}
+        PRIORITY_FEES: ${{ inputs.priority-fees }}
+        KEYPAIR_PATH: ${{ steps.keypair.outputs.path }}
       with:
         timeout_minutes: 5
         max_attempts: 3
         shell: bash
         command: |
-          BUFFER="${{ steps.create-buffer.outputs.buffer }}"
-          echo "Transferring buffer authority for $BUFFER to ${{ inputs.buffer-authority }}"
+          echo "Transferring buffer authority for $BUFFER to $NEW_AUTHORITY"
 
           NO_COLOR=1 npx @solana-program/program-metadata@0.11.0 set-buffer-authority "$BUFFER" \
-            --new-authority ${{ inputs.buffer-authority }} \
-            --keypair ./deploy-keypair.json \
-            --rpc "${{ inputs.rpc-url }}" \
-            --priority-fees ${{ inputs.priority-fees }}
+            --new-authority "$NEW_AUTHORITY" \
+            --keypair "$KEYPAIR_PATH" \
+            --rpc "$RPC_URL" \
+            --priority-fees "$PRIORITY_FEES"
 
     - name: Cleanup
       if: always()
       shell: bash
-      run: rm -f ./deploy-keypair.json
+      env:
+        KEYPAIR_PATH: ${{ steps.keypair.outputs.path }}
+      run: |
+        [ -z "$KEYPAIR_PATH" ] || rm -f "$KEYPAIR_PATH"

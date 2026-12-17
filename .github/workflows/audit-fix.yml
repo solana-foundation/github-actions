@@ -31,9 +31,12 @@ jobs:
         with:
           node-version: "lts/*"
       - name: Install pnpm
-        run: npm install -g pnpm@11.28.2
+        run: npm install -g pnpm@11.28.2 # zizmor: ignore[adhoc-packages] pinned to an exact version
       - name: Fetch tidy-audit-fix script
-        run: curl -fsSL "https://raw.githubusercontent.com/${{ job.workflow_repository }}/${{ job.workflow_sha }}/scripts/tidy-audit-fix.mjs" -o "$RUNNER_TEMP/tidy-audit-fix.mjs"
+        env:
+          WORKFLOW_REPOSITORY: ${{ job.workflow_repository }}
+          WORKFLOW_SHA: ${{ job.workflow_sha }}
+        run: curl -fsSL "https://raw.githubusercontent.com/$WORKFLOW_REPOSITORY/$WORKFLOW_SHA/scripts/tidy-audit-fix.mjs" -o "$RUNNER_TEMP/tidy-audit-fix.mjs"
 
       - name: Override vulnerable pnpm packages
         run: |

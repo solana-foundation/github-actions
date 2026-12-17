@@ -44,53 +44,67 @@ runs:
   using: "composite"
   steps:
     - name: Write keypair
+      id: keypair
       shell: bash
-      run: echo "$DEPLOY_KEYPAIR" > ./deploy-keypair.json && chmod 600 ./deploy-keypair.json
       env:
         DEPLOY_KEYPAIR: ${{ inputs.keypair }}
+      run: |
+        path=$("$GITHUB_ACTION_PATH/../../scripts/write-key-file.sh" DEPLOY_KEYPAIR)
+        echo "path=$path" >> "$GITHUB_OUTPUT"
 
     - name: Upload metadata
       uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
+      env:
+        SEED: ${{ inputs.seed }}
+        PROGRAM_ID: ${{ inputs.program-id }}
+        BUFFER: ${{ inputs.buffer }}
+        IDL_PATH: ${{ inputs.idl-path }}
+        RPC_URL: ${{ inputs.rpc-url }}
+        PRIORITY_FEES: ${{ inputs.priority-fees }}
+        CLOSE_BUFFER: ${{ inputs.close-buffer }}
+        EXPORT: ${{ inputs.export }}
+        EXPORT_ENCODING: ${{ inputs.export-encoding }}
+        KEYPAIR_PATH: ${{ steps.keypair.outputs.path }}
       with:
         timeout_minutes: 10
         max_attempts: 50
         shell: bash
         command: |
           CMD="npx @solana-program/program-metadata@0.11.0 write"
-          CMD="$CMD ${{ inputs.seed }}"
-          CMD="$CMD ${{ inputs.program-id }}"
+          CMD="$CMD $SEED"
+          CMD="$CMD $PROGRAM_ID"
 
-          if [ -n "${{ inputs.buffer }}" ]; then
-            CMD="$CMD --buffer ${{ inputs.buffer }}"
-            echo "Writing metadata from buffer ${{ inputs.buffer }}..."
-          elif [ -n "${{ inputs.idl-path }}" ]; then
-            CMD="$CMD ${{ inputs.idl-path }}"
-            echo "Writing metadata from file ${{ inputs.idl-path }}..."
+          if [ -n "$BUFFER" ]; then
+            CMD="$CMD --buffer $BUFFER"
+            echo "Writing metadata from buffer $BUFFER..."
+          elif [ -n "$IDL_PATH" ]; then
+            CMD="$CMD $IDL_PATH"
+            echo "Writing metadata from file $IDL_PATH..."
           else
             echo "Error: Either idl-path or buffer must be provided"
             exit 1
           fi
 
-          CMD="$CMD --keypair ./deploy-keypair.json"
-          CMD="$CMD --rpc ${{ inputs.rpc-url }}"
-          CMD="$CMD --priority-fees ${{ inputs.priority-fees }}"
+          CMD="$CMD --keypair $KEYPAIR_PATH"
+          CMD="$CMD --rpc $RPC_URL"
+          CMD="$CMD --priority-fees $PRIORITY_FEES"
 
-          if [ -n "${{ inputs.close-buffer }}" ]; then
-            if [ "${{ inputs.close-buffer }}" = "true" ]; then
+          if [ -n "$CLOSE_BUFFER" ]; then
+            if [ "$CLOSE_BUFFER" = "true" ]; then
               CMD="$CMD --close-buffer"
             else
-              CMD="$CMD --close-buffer ${{ inputs.close-buffer }}"
+              CMD="$CMD --close-buffer $CLOSE_BUFFER"
             fi
           fi
 
-          if [ -z "${{ inputs.export }}" ]; then
+          if [ -z "$EXPORT" ]; then
             echo "Running: $CMD"
             NO_COLOR=1 $CMD
             exit 0
           fi
 
-          CMD="$CMD --export ${{ inputs.export }}"
-          CMD="$CMD --export-encoding ${{ inputs.export-encoding }}"
+          CMD="$CMD --export $EXPORT"
+          CMD="$CMD --export-encoding $EXPORT_ENCODING"
           # Squads imports legacy transactions; the CLI builds v0 by default.
           CMD="$CMD --tx-version legacy"
 
@@ -118,4 +132,8 @@ runs:
     - name: Cleanup
       if: always()
       shell: bash
-      run: rm -f ./deploy-keypair.json metadata-export.out
+      env:
+        KEYPAIR_PATH: ${{ steps.keypair.outputs.path }}
+      run: |
+        [ -z "$KEYPAIR_PATH" ] || rm -f "$KEYPAIR_PATH"
+        rm -f metadata-export.out

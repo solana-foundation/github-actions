@@ -50,6 +50,16 @@ inputs:
       to keep the verify-PDA aligned with the built .so."
     required: false
     default: ""
+  arch:
+    description: "solana-verify --arch. Empty omits the flag. Must match
+      build-verified to keep the verify-PDA aligned with the built .so."
+    required: false
+    default: "v3"
+  cargo-build-sbf-args:
+    description: "Override solana-verify's --cargo-build-sbf-args. Must match
+      build-verified to keep the verify-PDA aligned with the built .so."
+    required: false
+    default: ""
   export-encoding:
     description: "Encoding for the exported PDA transaction (base58, base64)"
     required: false
@@ -93,6 +103,8 @@ runs:
         NETWORK: ${{ inputs.network }}
         BASE_IMAGE: ${{ inputs.base-image }}
         FEATURES_INPUT: ${{ inputs.features }}
+        ARCH: ${{ inputs.arch }}
+        CARGO_BUILD_SBF_ARGS: ${{ inputs.cargo-build-sbf-args }}
         PROGRAM_ID: ${{ inputs.program-id }}
         RPC_URL: ${{ inputs.rpc-url }}
         PROGRAM: ${{ inputs.program }}
@@ -121,6 +133,14 @@ runs:
           ARGS="$ARGS --base-image $BASE_IMAGE"
         fi
 
+        BUILD_ARGS=()
+        if [ -n "$ARCH" ]; then
+          BUILD_ARGS+=(--arch "$ARCH")
+        fi
+        if [ -n "$CARGO_BUILD_SBF_ARGS" ]; then
+          BUILD_ARGS+=("--cargo-build-sbf-args=$CARGO_BUILD_SBF_ARGS")
+        fi
+
         CARGO_ARGS=""
         if [ -n "$FEATURES_INPUT" ]; then
           CARGO_ARGS="-- --features $FEATURES_INPUT"
@@ -133,6 +153,7 @@ runs:
           --library-name "$PROGRAM" \
           -k ./deploy-keypair.json \
           $ARGS \
+          "${BUILD_ARGS[@]}" \
           "$REPO_URL" \
           $CARGO_ARGS
 
@@ -159,6 +180,8 @@ runs:
       env:
         BASE_IMAGE: ${{ inputs.base-image }}
         FEATURES_INPUT: ${{ inputs.features }}
+        ARCH: ${{ inputs.arch }}
+        CARGO_BUILD_SBF_ARGS: ${{ inputs.cargo-build-sbf-args }}
         REPO_URL: ${{ inputs.repo-url }}
         PROGRAM_ID: ${{ inputs.program-id }}
         VAULT_ADDRESS: ${{ inputs.vault-address }}
@@ -172,6 +195,14 @@ runs:
         BASE_IMAGE_ARG=""
         if [ -n "$BASE_IMAGE" ]; then
           BASE_IMAGE_ARG="--base-image $BASE_IMAGE"
+        fi
+
+        BUILD_ARGS=()
+        if [ -n "$ARCH" ]; then
+          BUILD_ARGS+=(--arch "$ARCH")
+        fi
+        if [ -n "$CARGO_BUILD_SBF_ARGS" ]; then
+          BUILD_ARGS+=("--cargo-build-sbf-args=$CARGO_BUILD_SBF_ARGS")
         fi
 
         CARGO_ARGS=""
@@ -188,6 +219,7 @@ runs:
           --url "$RPC_URL" \
           --library-name "$PROGRAM" \
           $BASE_IMAGE_ARG \
+          "${BUILD_ARGS[@]}" \
           --encoding "$EXPORT_ENCODING" \
           $CARGO_ARGS | tail -n 1)
 

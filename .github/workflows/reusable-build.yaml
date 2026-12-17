@@ -71,6 +71,16 @@ on:
         type: string
         required: false
         default: ""
+      arch:
+        description: "solana-verify --arch for the verified build and verify PDA. Empty omits the flag."
+        type: string
+        required: false
+        default: "v3"
+      cargo-build-sbf-args:
+        description: "Extra cargo build-sbf arguments for the verified build and verify PDA"
+        type: string
+        required: false
+        default: ""
       override-solana-version:
         description:
           "The version is taken from the cargo.lock but you can also override
@@ -298,6 +308,8 @@ jobs:
         with:
           program: ${{ env.PROGRAM_NAME }}
           features: ${{ inputs.features }}
+          arch: ${{ inputs.arch }}
+          cargo-build-sbf-args: ${{ inputs.cargo-build-sbf-args }}
 
       - name: Create local artifacts directory
         run: |
@@ -471,6 +483,8 @@ jobs:
           commit-hash: ${{ github.sha }}
           use-squads: ${{ inputs.use-squads }}
           vault-address: ${{ env.MULTISIG_VAULT }}
+          arch: ${{ inputs.arch }}
+          cargo-build-sbf-args: ${{ inputs.cargo-build-sbf-args }}
 
       - name:
           Create squads program upgrade transaction (set Idl buffer, verify pda, set

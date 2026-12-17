@@ -58,7 +58,8 @@ runs:
       env:
         SURFPOOL_VERSION: ${{ inputs.surfpool-version }}
         SURFPOOL_SHA256: ${{ inputs.surfpool-sha256 }}
-      run: |
+      # Adds a directory this step creates under $RUNNER_TEMP.
+      run: | # zizmor: ignore[github-env]
         set -euo pipefail
         archive="$RUNNER_TEMP/surfpool-linux-x64.tar.gz"
         curl -fsSL -o "$archive" "https://github.com/solana-foundation/surfpool/releases/download/${SURFPOOL_VERSION}/surfpool-linux-x64.tar.gz"

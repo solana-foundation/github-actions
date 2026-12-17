@@ -24,42 +24,51 @@ runs:
   using: "composite"
   steps:
     - name: Write keypairs and optionally verify program-id keypair
+      id: keypair
       shell: bash
+      env:
+        DEPLOY_KEYPAIR: ${{ inputs.keypair }}
+        PROGRAM_KEYPAIR: ${{ inputs.program-keypair }}
+        PROGRAM_ID: ${{ inputs.program-id }}
       run: |
-        echo "$DEPLOY_KEYPAIR" > ./deploy-keypair.json && chmod 600 ./deploy-keypair.json
+        WRITE_KEY_FILE="$GITHUB_ACTION_PATH/../../scripts/write-key-file.sh"
+        path=$("$WRITE_KEY_FILE" DEPLOY_KEYPAIR)
+        echo "path=$path" >> "$GITHUB_OUTPUT"
 
         if [ -z "$PROGRAM_KEYPAIR" ]; then
           echo "ℹ️ No program-keypair provided — skipping program-id verification."
         else
-          echo "$PROGRAM_KEYPAIR" > ./program-keypair.json && chmod 600 ./program-keypair.json
+          program_path=$("$WRITE_KEY_FILE" PROGRAM_KEYPAIR)
+          echo "program_path=$program_path" >> "$GITHUB_OUTPUT"
 
           echo "🔍 Verifying program-keypair matches inputs.program-id..."
-          PROGRAM_PUBKEY=$(solana-keygen pubkey ./program-keypair.json)
+          PROGRAM_PUBKEY=$(solana-keygen pubkey "$program_path")
 
-          echo "Expected: '${{ inputs.program-id }}'"
+          echo "Expected: '$PROGRAM_ID'"
           echo "Actual:   '$PROGRAM_PUBKEY'"
 
-          if [ "$PROGRAM_PUBKEY" != "${{ inputs.program-id }}" ]; then
+          if [ "$PROGRAM_PUBKEY" != "$PROGRAM_ID" ]; then
             echo "❌ Error: 'program-id' does not match public key of 'program-keypair'"
             exit 1
           fi
 
           echo "✅ Verified: program-id matches program-keypair."
         fi
-      env:
-        DEPLOY_KEYPAIR: ${{ inputs.keypair }}
-        PROGRAM_KEYPAIR: ${{ inputs.program-keypair }}
 
     - name: Check if program exists
       id: check-program
       shell: bash
+      env:
+        PROGRAM_ID: ${{ inputs.program-id }}
+        RPC_URL: ${{ inputs.rpc-url }}
+        HAS_PROGRAM_KEYPAIR: ${{ inputs.program-keypair != '' }}
       run: |
-        if solana program show ${{ inputs.program-id }} --url ${{ inputs.rpc-url }} 2>&1 | grep -q "Data Length:"; then
+        if solana program show "$PROGRAM_ID" --url "$RPC_URL" 2>&1 | grep -q "Data Length:"; then
           echo "exists=true" >> $GITHUB_OUTPUT
         else
           echo "exists=false" >> $GITHUB_OUTPUT
           
-          if [ -z "${{ inputs.program-keypair }}" ]; then
+          if [ "$HAS_PROGRAM_KEYPAIR" != "true" ]; then
             echo "❌ Error: program-keypair input is required for initial deployment (program does not exist yet)."
             exit 1
           fi
@@ -68,57 +77,67 @@ runs:
     - name: Deploy new program
       if: steps.check-program.outputs.exists == 'false'
       uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
+      env:
+        PROGRAM: ${{ inputs.program }}
+        RPC_URL: ${{ inputs.rpc-url }}
+        KEYPAIR_PATH: ${{ steps.keypair.outputs.path }}
+        PROGRAM_KEYPAIR_PATH: ${{ steps.keypair.outputs.program_path }}
       with:
         timeout_minutes: 10
         max_attempts: 3
+        shell: bash
         command: |
           solana program deploy \
-            --url ${{ inputs.rpc-url }} \
-            --keypair ./deploy-keypair.json \
-            --program-id ./program-keypair.json \
+            --url "$RPC_URL" \
+            --keypair "$KEYPAIR_PATH" \
+            --program-id "$PROGRAM_KEYPAIR_PATH" \
             --max-sign-attempts 50 \
             --with-compute-unit-price 100000 \
             --use-rpc \
-            ./target/deploy/${{ inputs.program }}.so
+            "./target/deploy/$PROGRAM.so"
 
     - name: Upgrade existing program
       if: steps.check-program.outputs.exists == 'true'
       uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
+      env:
+        BUFFER: ${{ inputs.buffer }}
+        PROGRAM_ID: ${{ inputs.program-id }}
+        PROGRAM: ${{ inputs.program }}
+        RPC_URL: ${{ inputs.rpc-url }}
+        KEYPAIR_PATH: ${{ steps.keypair.outputs.path }}
       with:
         timeout_minutes: 10
         max_attempts: 3
+        shell: bash
         command: |
-          echo "Debug: Buffer value is '${{ inputs.buffer }}'"
-          if [ -z "${{ inputs.buffer }}" ]; then
+          echo "Debug: Buffer value is '$BUFFER'"
+          if [ -z "$BUFFER" ]; then
             echo "Error: No buffer provided"
             exit 1
           fi
 
           # Get current and new program sizes
-          CURRENT_SIZE=$(solana program show "${{ inputs.program-id }}" -u "${{ inputs.rpc-url }}" | grep "Data Length:" | cut -d ":" -f2 | cut -d " " -f2)
-          NEW_SIZE=$(wc -c < "./target/deploy/${{ inputs.program }}.so")
+          CURRENT_SIZE=$(solana program show "$PROGRAM_ID" -u "$RPC_URL" | grep "Data Length:" | cut -d ":" -f2 | cut -d " " -f2)
+          NEW_SIZE=$(wc -c < "./target/deploy/$PROGRAM.so")
           echo "Current program size: $CURRENT_SIZE bytes"
           echo "New program size: $NEW_SIZE bytes"
 
           # Extend program if needed
           if [ $NEW_SIZE -gt $CURRENT_SIZE ]; then
             echo "Program needs to be extended"
-            solana program extend "${{ inputs.program-id }}" $((NEW_SIZE - CURRENT_SIZE)) -u "${{ inputs.rpc-url }}" -k ./deploy-keypair.json 
+            solana program extend "$PROGRAM_ID" $((NEW_SIZE - CURRENT_SIZE)) -u "$RPC_URL" -k "$KEYPAIR_PATH"
             echo "Program extended successfully"
           fi
 
           # Upgrade program
-          solana program upgrade "${{ inputs.buffer }}" "${{ inputs.program-id }}" -k ./deploy-keypair.json -u "${{ inputs.rpc-url }}"
-
-      env:
-        BUFFER: ${{ inputs.buffer }}
-        PROGRAM_ID: ${{ inputs.program-id }}
-        PROGRAM: ${{ inputs.program }}
-        RPC_URL: ${{ inputs.rpc-url }}
+          solana program upgrade "$BUFFER" "$PROGRAM_ID" -k "$KEYPAIR_PATH" -u "$RPC_URL"
 
     - name: Cleanup
       if: always()
       shell: bash
+      env:
+        KEYPAIR_PATH: ${{ steps.keypair.outputs.path }}
+        PROGRAM_KEYPAIR_PATH: ${{ steps.keypair.outputs.program_path }}
       run: |
-        rm -f ./deploy-keypair.json
-        rm -f ./program-keypair.json
+        [ -z "$KEYPAIR_PATH" ] || rm -f "$KEYPAIR_PATH"
+        [ -z "$PROGRAM_KEYPAIR_PATH" ] || rm -f "$PROGRAM_KEYPAIR_PATH"

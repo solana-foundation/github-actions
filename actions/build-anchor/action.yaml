@@ -23,9 +23,9 @@ runs:
       env:
         PROGRAM: ${{ inputs.program }}
         ARCH: ${{ inputs.arch }}
+        FEATURES: ${{ inputs.features }}
       run: |
-        echo "Building Anchor program: ${{ inputs.program }} to get IDL"
-        FEATURES="${{ inputs.features }}"
+        echo "Building Anchor program: $PROGRAM to get IDL"
         if [ ! -z "$FEATURES" ]; then
           FEATURES="--features $FEATURES"
         fi
@@ -48,6 +48,8 @@ runs:
         anchor idl build -p "$PROGRAM" -o "target/idl/$PROGRAM.json" -t "target/types/$PROGRAM.ts" -- $FEATURES
     - name: Copy artifacts from container
       shell: bash
+      env:
+        PROGRAM: ${{ inputs.program }}
       run: |
         mkdir -p ./build-artifacts/so
         mkdir -p ./build-artifacts/idl
@@ -58,8 +60,8 @@ runs:
         ls -la target/idl/
 
         # Direct copy without using Docker commands
-        cp -v target/deploy/${{ inputs.program }}.so ./build-artifacts/so/
-        cp -v target/idl/${{ inputs.program }}.json ./build-artifacts/idl/
+        cp -v "target/deploy/$PROGRAM.so" ./build-artifacts/so/
+        cp -v "target/idl/$PROGRAM.json" ./build-artifacts/idl/
 
         echo "Checking copied files:"
         ls -la ./build-artifacts/so/

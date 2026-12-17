@@ -18,7 +18,8 @@ runs:
       shell: bash
       env:
         REPORT_PATH_INPUT: ${{ inputs.report-path }}
-      run: |
+      # Writes the paths of existing report files found in the repository.
+      run: | # zizmor: ignore[github-env]
         set -euo pipefail
         REPORT_PATH="$REPORT_PATH_INPUT"
         if [ -z "$REPORT_PATH" ]; then
@@ -49,7 +50,8 @@ runs:
       shell: bash
       env:
         BASE_REF: main
-      run: |
+      # Writes a path that mktemp created.
+      run: | # zizmor: ignore[github-env]
         set -euo pipefail
         BASELINE_FROM_BASE="$(mktemp)"
         if git fetch origin "$BASE_REF" --depth=1 2>/dev/null \
@@ -66,7 +68,8 @@ runs:
       env:
         MARKER: "<!-- cu-report -->"
         BASE_REF: main
-      run: |
+      # Writes a path that mktemp created.
+      run: | # zizmor: ignore[github-env]
         set -euo pipefail
         COMMENT_BODY="$(mktemp)"
         echo "COMMENT_BODY=$COMMENT_BODY" >> "$GITHUB_ENV"

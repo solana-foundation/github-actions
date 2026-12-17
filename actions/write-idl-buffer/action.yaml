@@ -26,16 +26,22 @@ runs:
   using: "composite"
   steps:
     - name: Write keypair
+      id: keypair
       shell: bash
-      run: echo "$DEPLOY_KEYPAIR" > ./deploy-keypair.json && chmod 600 ./deploy-keypair.json
       env:
         DEPLOY_KEYPAIR: ${{ inputs.keypair }}
+      run: |
+        path=$("$GITHUB_ACTION_PATH/../../scripts/write-key-file.sh" DEPLOY_KEYPAIR)
+        echo "path=$path" >> "$GITHUB_OUTPUT"
 
     - name: Check if IDL exists
       id: check-idl
       shell: bash
+      env:
+        PROGRAM_ID: ${{ inputs.program-id }}
+        RPC_URL: ${{ inputs.rpc-url }}
       run: |
-        if anchor idl fetch ${{ inputs.program-id }} --provider.cluster ${{ inputs.rpc-url }} > /dev/null 2>&1; then
+        if anchor idl fetch "$PROGRAM_ID" --provider.cluster "$RPC_URL" > /dev/null 2>&1; then
           echo "exists=true" >> $GITHUB_OUTPUT
         else
           echo "exists=false" >> $GITHUB_OUTPUT
@@ -45,6 +51,11 @@ runs:
       id: write-buffer
       if: steps.check-idl.outputs.exists == 'true'
       uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
+      env:
+        PROGRAM_ID: ${{ inputs.program-id }}
+        PROGRAM: ${{ inputs.program }}
+        RPC_URL: ${{ inputs.rpc-url }}
+        KEYPAIR_PATH: ${{ steps.keypair.outputs.path }}
       with:
         timeout_minutes: 5
         max_attempts: 3
@@ -55,11 +66,11 @@ runs:
             echo "Attempt $i to write IDL buffer..."
             sleep $((i * 2))
             
-            anchor idl write-buffer ${{ inputs.program-id }} \
-              --filepath ./target/idl/${{ inputs.program }}.json \
-              --provider.cluster ${{ inputs.rpc-url }} \
+            anchor idl write-buffer "$PROGRAM_ID" \
+              --filepath "./target/idl/$PROGRAM.json" \
+              --provider.cluster "$RPC_URL" \
               --priority-fee 100000 \
-              --provider.wallet ./deploy-keypair.json > buffer.out
+              --provider.wallet "$KEYPAIR_PATH" > buffer.out
 
             BUFFER=$(cat buffer.out | grep -o 'Idl buffer created: [^ ]*' | cut -d' ' -f4)
             if [ ! -z "$BUFFER" ]; then
@@ -76,20 +87,23 @@ runs:
     - name: Prefund IDL account rent
       if: steps.write-buffer.outputs.buffer != ''
       uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
+      env:
+        BUFFER: ${{ steps.write-buffer.outputs.buffer }}
+        PROGRAM_ID: ${{ inputs.program-id }}
+        RPC: ${{ inputs.rpc-url }}
+        KEYPAIR_PATH: ${{ steps.keypair.outputs.path }}
       with:
         timeout_minutes: 5
         max_attempts: 3
         shell: bash
         command: |
           set -euo pipefail
-          BUFFER="${{ steps.write-buffer.outputs.buffer }}"
-          RPC="${{ inputs.rpc-url }}"
           echo "Pre-funding Anchor IDL account rent from deployer (so Squads needs no vault SOL top-up)..."
 
           # Anchor IDL account = createWithSeed(base, "anchor:idl", programId)
           # where base = findProgramDerivedAddress([], programId)
-          IDL_BASE=$(solana find-program-derived-address "${{ inputs.program-id }}")
-          IDL_ADDR=$(solana create-address-with-seed anchor:idl "${{ inputs.program-id }}" --from "$IDL_BASE")
+          IDL_BASE=$(solana find-program-derived-address "$PROGRAM_ID")
+          IDL_ADDR=$(solana create-address-with-seed anchor:idl "$PROGRAM_ID" --from "$IDL_BASE")
           if [ -z "$IDL_ADDR" ]; then
             echo "Error: failed to derive Anchor IDL address"
             exit 1
@@ -124,8 +138,8 @@ runs:
 
           AMOUNT_SOL=$(awk "BEGIN { printf \"%.9f\", $SHORTFALL / 1000000000 }")
           solana transfer "$IDL_ADDR" "$AMOUNT_SOL" \
-            --from ./deploy-keypair.json \
-            --keypair ./deploy-keypair.json \
+            --from "$KEYPAIR_PATH" \
+            --keypair "$KEYPAIR_PATH" \
             --url "$RPC" \
             --allow-unfunded-recipient
           echo "Pre-funded $SHORTFALL lamports ($AMOUNT_SOL SOL) -> $IDL_ADDR"
@@ -133,22 +147,33 @@ runs:
     - name: Set Buffer Authority
       if: steps.write-buffer.outputs.buffer != ''
       uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
+      env:
+        BUFFER: ${{ steps.write-buffer.outputs.buffer }}
+        PROGRAM_ID: ${{ inputs.program-id }}
+        NEW_AUTHORITY: ${{ inputs.idl-authority }}
+        RPC_URL: ${{ inputs.rpc-url }}
+        KEYPAIR_PATH: ${{ steps.keypair.outputs.path }}
       with:
         timeout_minutes: 5
         max_attempts: 3
         shell: bash
         command: |
           echo "Setting buffer authority..."
-          anchor idl set-authority ${{ steps.write-buffer.outputs.buffer }} \
-            --program-id ${{ inputs.program-id }} \
-            --new-authority ${{ inputs.idl-authority }} \
-            --provider.cluster ${{ inputs.rpc-url }} \
+          anchor idl set-authority "$BUFFER" \
+            --program-id "$PROGRAM_ID" \
+            --new-authority "$NEW_AUTHORITY" \
+            --provider.cluster "$RPC_URL" \
             --priority-fee 100000 \
-            --provider.wallet ./deploy-keypair.json
+            --provider.wallet "$KEYPAIR_PATH"
 
     - name: Set Program IDL Authority
       if: steps.write-buffer.outputs.buffer != ''
       uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
+      env:
+        PROGRAM_ID: ${{ inputs.program-id }}
+        NEW_AUTHORITY: ${{ inputs.idl-authority }}
+        RPC_URL: ${{ inputs.rpc-url }}
+        KEYPAIR_PATH: ${{ steps.keypair.outputs.path }}
       with:
         timeout_minutes: 5
         max_attempts: 3
@@ -156,13 +181,16 @@ runs:
         command: |
           echo "Setting program IDL authority..."
           anchor idl set-authority \
-            --program-id ${{ inputs.program-id }} \
-            --new-authority ${{ inputs.idl-authority }} \
-            --provider.cluster ${{ inputs.rpc-url }} \
+            --program-id "$PROGRAM_ID" \
+            --new-authority "$NEW_AUTHORITY" \
+            --provider.cluster "$RPC_URL" \
             --priority-fee 100000 \
-            --provider.wallet ./deploy-keypair.json || echo "Failed to set program IDL authority (this is ok if the authority is already set to squads for example)"
+            --provider.wallet "$KEYPAIR_PATH" || echo "Failed to set program IDL authority (this is ok if the authority is already set to squads for example)"
 
     - name: Cleanup
       if: always()
       shell: bash
-      run: rm -f ./deploy-keypair.json
+      env:
+        KEYPAIR_PATH: ${{ steps.keypair.outputs.path }}
+      run: |
+        [ -z "$KEYPAIR_PATH" ] || rm -f "$KEYPAIR_PATH"

@@ -140,6 +140,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # A local `uses:` path resolves in the caller's checkout, so the actions are
       # checked out into it at the commit this workflow is running from.
@@ -152,12 +154,16 @@ jobs:
           persist-credentials: false
 
       - name: Set Program ID from input
+        env:
+          PROGRAM_ID: ${{ inputs.program-id }}
         run: |
-          echo "PROGRAM_ID=${{ inputs.program-id }}" >> $GITHUB_ENV
+          echo "PROGRAM_ID=$PROGRAM_ID" >> $GITHUB_ENV
 
       - name: Normalize Program Name
+        env:
+          PROGRAM: ${{ inputs.program }}
         run: |
-          NORMALIZED_NAME=$(echo "${{ inputs.program }}" | tr '-' '_')
+          NORMALIZED_NAME=$(echo "$PROGRAM" | tr '-' '_')
           echo "PROGRAM_NAME=$NORMALIZED_NAME" >> $GITHUB_ENV
 
       - name: Check for Anchor.toml
@@ -177,26 +183,56 @@ jobs:
           echo "Error: network must be either 'devnet' or 'mainnet'"
           exit 1
 
-      - name: Set deployment variables
+      # Only whether each secret is set reaches this step, not its value.
+      - name: Check deploy secrets
+        env:
+          NETWORK: ${{ inputs.network }}
+          HAS_DEPLOYER_KEYPAIR:
+            ${{ (inputs.network == 'mainnet' && secrets.MAINNET_DEPLOYER_KEYPAIR != '') ||
+            (inputs.network != 'mainnet' && secrets.DEVNET_DEPLOYER_KEYPAIR != '') }}
+          HAS_DEPLOY_URL:
+            ${{ (inputs.network == 'mainnet' && secrets.MAINNET_SOLANA_DEPLOY_URL != '') ||
+            (inputs.network != 'mainnet' && secrets.DEVNET_SOLANA_DEPLOY_URL != '') }}
+          NEEDS_DEPLOY_URL: ${{ inputs.deploy || inputs.upload_idl || inputs.verify }}
         run: |
-          # Network specific variables
-          if [ "${{ inputs.network }}" = "mainnet" ]; then
-            echo "IS_MAINNET=true" >> $GITHUB_ENV
+          if [ "$NETWORK" = "mainnet" ]; then
+            PREFIX=MAINNET
           else
-            echo "IS_MAINNET=false" >> $GITHUB_ENV
+            PREFIX=DEVNET
           fi
 
-          # Set URLs and Keys based on network
-          if [ "${{ inputs.network }}" = "mainnet" ]; then
-            echo "DEPLOY_URL=${{ secrets.MAINNET_SOLANA_DEPLOY_URL }}" >> $GITHUB_ENV
-            echo "DEPLOYER_KEYPAIR=${{ secrets.MAINNET_DEPLOYER_KEYPAIR }}" >> $GITHUB_ENV
-            echo "MULTISIG=${{ secrets.MAINNET_MULTISIG }}" >> $GITHUB_ENV
-            echo "MULTISIG_VAULT=${{ secrets.MAINNET_MULTISIG_VAULT }}" >> $GITHUB_ENV
+          FAILED=false
+          if [ "$HAS_DEPLOYER_KEYPAIR" != "true" ]; then
+            echo "Error: ${PREFIX}_DEPLOYER_KEYPAIR is required"
+            FAILED=true
+          fi
+          if [ "$NEEDS_DEPLOY_URL" = "true" ] && [ "$HAS_DEPLOY_URL" != "true" ]; then
+            echo "Error: ${PREFIX}_SOLANA_DEPLOY_URL is required to deploy, upload the IDL or verify"
+            FAILED=true
+          fi
+          if [ "$FAILED" = "true" ]; then
+            exit 1
+          fi
+
+      # The deploy keys and RPC URLs are not set here. Every later step could
+      # read them, including the program build and its dependencies' build
+      # scripts, so each signing step selects its own instead.
+      - name: Set deployment variables
+        env:
+          NETWORK: ${{ inputs.network }}
+          MAINNET_MULTISIG: ${{ secrets.MAINNET_MULTISIG }}
+          MAINNET_MULTISIG_VAULT: ${{ secrets.MAINNET_MULTISIG_VAULT }}
+          DEVNET_MULTISIG: ${{ secrets.DEVNET_MULTISIG }}
+          DEVNET_MULTISIG_VAULT: ${{ secrets.DEVNET_MULTISIG_VAULT }}
+        run: |
+          if [ "$NETWORK" = "mainnet" ]; then
+            echo "IS_MAINNET=true" >> $GITHUB_ENV
+            echo "MULTISIG=$MAINNET_MULTISIG" >> $GITHUB_ENV
+            echo "MULTISIG_VAULT=$MAINNET_MULTISIG_VAULT" >> $GITHUB_ENV
           else
-            echo "DEPLOY_URL=${{ secrets.DEVNET_SOLANA_DEPLOY_URL }}" >> $GITHUB_ENV
-            echo "DEPLOYER_KEYPAIR=${{ secrets.DEVNET_DEPLOYER_KEYPAIR }}" >> $GITHUB_ENV
-            echo "MULTISIG=${{ secrets.DEVNET_MULTISIG }}" >> $GITHUB_ENV
-            echo "MULTISIG_VAULT=${{ secrets.DEVNET_MULTISIG_VAULT }}" >> $GITHUB_ENV
+            echo "IS_MAINNET=false" >> $GITHUB_ENV
+            echo "MULTISIG=$DEVNET_MULTISIG" >> $GITHUB_ENV
+            echo "MULTISIG_VAULT=$DEVNET_MULTISIG_VAULT" >> $GITHUB_ENV
           fi
 
       - uses: ./.solana-foundation-github-actions/actions/extract-versions
@@ -215,62 +251,48 @@ jobs:
           verify_version: ${{ env.SOLANA_VERIFY_VERSION }}
 
       - name: Extract Addresses from Keypairs
+        env:
+          NETWORK: ${{ inputs.network }}
+          DEPLOYER_KEYPAIR:
+            ${{ (inputs.network == 'mainnet' && secrets.MAINNET_DEPLOYER_KEYPAIR) ||
+            (inputs.network != 'mainnet' && secrets.DEVNET_DEPLOYER_KEYPAIR) || '' }}
         run: |
-          echo "Using network: ${{ inputs.network }}"
+          echo "Using network: $NETWORK"
 
-          # Extract deployer addresses
-          if [ "${{ inputs.network }}" = "mainnet" ]; then
-            if [ -z "${{ secrets.MAINNET_DEPLOYER_KEYPAIR }}" ]; then
-              echo "Error: MAINNET_DEPLOYER_KEYPAIR is required"
-              exit 1
-            fi
-            echo "${{ secrets.MAINNET_DEPLOYER_KEYPAIR }}" > deployer-keypair.json
-            DEPLOYER_ADDRESS=$(solana-keygen pubkey deployer-keypair.json)
-            echo "Extracted mainnet deployer address: $DEPLOYER_ADDRESS"
-            echo "DEPLOYER_ADDRESS=$DEPLOYER_ADDRESS" >> $GITHUB_ENV
-            rm deployer-keypair.json
-          else
-            if [ -z "${{ secrets.DEVNET_DEPLOYER_KEYPAIR }}" ]; then
-              echo "Error: DEVNET_DEPLOYER_KEYPAIR is required"
-              exit 1
-            fi
-            echo "${{ secrets.DEVNET_DEPLOYER_KEYPAIR }}" > deployer-keypair.json
-            DEPLOYER_ADDRESS=$(solana-keygen pubkey deployer-keypair.json)
-            echo "Extracted devnet deployer address: $DEPLOYER_ADDRESS"
-            echo "DEPLOYER_ADDRESS=$DEPLOYER_ADDRESS" >> $GITHUB_ENV
-            rm deployer-keypair.json
-          fi
+          KEY_FILE=$(.solana-foundation-github-actions/scripts/write-key-file.sh DEPLOYER_KEYPAIR)
+          trap 'rm -f "$KEY_FILE"' EXIT
+          DEPLOYER_ADDRESS=$(solana-keygen pubkey "$KEY_FILE")
 
-          # Verify environment variable was set
           if [ -z "$DEPLOYER_ADDRESS" ]; then
             echo "Error: Failed to extract deployer address"
             exit 1
           fi
-          echo "Final DEPLOYER_ADDRESS from env: $DEPLOYER_ADDRESS"
+          echo "Extracted $NETWORK deployer address: $DEPLOYER_ADDRESS"
+          echo "DEPLOYER_ADDRESS=$DEPLOYER_ADDRESS" >> $GITHUB_ENV
 
       - name: Check if Program ID from keypair matches inputs.program-id
+        env:
+          PROGRAM_ADDRESS_KEYPAIR: ${{ secrets.PROGRAM_ADDRESS_KEYPAIR }}
+          EXPECTED_PROGRAM_ID: ${{ inputs.program-id }}
         run: |
-          if [ -z "${{ secrets.PROGRAM_ADDRESS_KEYPAIR }}" ]; then
+          if [ -z "$PROGRAM_ADDRESS_KEYPAIR" ]; then
               echo "🔁 PROGRAM_ADDRESS_KEYPAIR secret not set — skipping check."
               exit 0
           fi
 
-          echo "${{ secrets.PROGRAM_ADDRESS_KEYPAIR }}" > program-address-keypair.json
+          KEY_FILE=$(.solana-foundation-github-actions/scripts/write-key-file.sh PROGRAM_ADDRESS_KEYPAIR)
+          trap 'rm -f "$KEY_FILE"' EXIT
+          KEYPAIR_PROGRAM_ID=$(solana-keygen pubkey "$KEY_FILE")
 
-          echo -n "Expected Program ID from keypair: "
-          solana-keygen pubkey program-address-keypair.json
+          echo "Expected Program ID from keypair: $KEYPAIR_PROGRAM_ID"
+          echo "Provided program-id input: $EXPECTED_PROGRAM_ID"
 
-          echo "Provided program-id input: ${{ inputs.program-id }}"
-
-          if [ "$(solana-keygen pubkey program-address-keypair.json)" != "${{ inputs.program-id }}" ]; then
+          if [ "$KEYPAIR_PROGRAM_ID" != "$EXPECTED_PROGRAM_ID" ]; then
               echo "❌ Program ID is not the same is the one from PROGRAM_ADDRESS_KEYPAIR secret! Either remove the secret or change the program-id input to match the keypair."
-              rm program-address-keypair.json
               exit 1
           fi
 
           echo "✅ Program ID matches the provided input."
-
-          rm program-address-keypair.json
 
       - name: Debug Initial Structure
         run: |
@@ -322,14 +344,14 @@ jobs:
           ls -la ./target/deploy/
 
           # Copy SO file
-          cp -v ./target/deploy/${{ env.PROGRAM_NAME }}.so build-artifacts/so/
+          cp -v "./target/deploy/$PROGRAM_NAME.so" build-artifacts/so/
 
           # Check and copy IDL if it exists
-          if [ -f "./target/idl/${{ env.PROGRAM_NAME }}.json" ]; then
+          if [ -f "./target/idl/$PROGRAM_NAME.json" ]; then
             echo "Found IDL file:"
             ls -la ./target/idl/
-            cp -v ./target/idl/${{ env.PROGRAM_NAME }}.json build-artifacts/idl/
-            echo "IDL file copied to: ./build-artifacts/idl/${{ env.PROGRAM_NAME }}.json"
+            cp -v "./target/idl/$PROGRAM_NAME.json" build-artifacts/idl/
+            echo "IDL file copied to: ./build-artifacts/idl/$PROGRAM_NAME.json"
           else
             echo "No IDL file found (this is expected for native programs)"
           fi
@@ -337,7 +359,7 @@ jobs:
           # Check copied files
           echo "Checking copied files:"
           ls -la build-artifacts/so/
-          if [ -f 'build-artifacts/idl/${{ env.PROGRAM_NAME }}.json' ]; then   
+          if [ -f "build-artifacts/idl/$PROGRAM_NAME.json" ]; then   
               ls -la build-artifacts/idl/
           fi
 
@@ -345,9 +367,9 @@ jobs:
           chmod -R 777 build-artifacts/
 
           echo "Artifacts copied to project directory at:"
-          echo "SO file: ./build-artifacts/so/${{ env.PROGRAM_NAME }}.so"
-          if [ -f "build-artifacts/idl/${{ env.PROGRAM_NAME }}.json" ]; then
-            echo "IDL file: ./build-artifacts/idl/${{ env.PROGRAM_NAME }}.json"
+          echo "SO file: ./build-artifacts/so/$PROGRAM_NAME.so"
+          if [ -f "build-artifacts/idl/$PROGRAM_NAME.json" ]; then
+            echo "IDL file: ./build-artifacts/idl/$PROGRAM_NAME.json"
           fi
 
       - name: Store so files
@@ -371,9 +393,9 @@ jobs:
       - name: Print Artifact Locations
         run: |
           echo "Artifacts stored locally at:"
-          echo "SO file: ./artifacts/build/${{ env.PROGRAM_NAME }}-so/target/deploy/${{ env.PROGRAM_NAME }}.so"
-          if [ -f "./target/idl/${{ env.PROGRAM_NAME }}.json" ]; then
-            echo "IDL file: ./artifacts/build/${{ env.PROGRAM_NAME }}-idl/target/idl/${{ env.PROGRAM_NAME }}.json"
+          echo "SO file: ./artifacts/build/$PROGRAM_NAME-so/target/deploy/$PROGRAM_NAME.so"
+          if [ -f "./target/idl/$PROGRAM_NAME.json" ]; then
+            echo "IDL file: ./artifacts/build/$PROGRAM_NAME-idl/target/idl/$PROGRAM_NAME.json"
           fi
 
       - name: Write Program Buffer
@@ -383,8 +405,12 @@ jobs:
         with:
           program-id: ${{ env.PROGRAM_ID }}
           program: ${{ env.PROGRAM_NAME }}
-          rpc-url: ${{ env.DEPLOY_URL }}
-          keypair: ${{ env.DEPLOYER_KEYPAIR }}
+          rpc-url:
+            ${{ (inputs.network == 'mainnet' && secrets.MAINNET_SOLANA_DEPLOY_URL) ||
+            (inputs.network != 'mainnet' && secrets.DEVNET_SOLANA_DEPLOY_URL) || '' }}
+          keypair:
+            ${{ (inputs.network == 'mainnet' && secrets.MAINNET_DEPLOYER_KEYPAIR) ||
+            (inputs.network != 'mainnet' && secrets.DEVNET_DEPLOYER_KEYPAIR) || '' }}
           buffer-authority-address:
             ${{ inputs.use-squads == true && env.MULTISIG_VAULT ||
             env.DEPLOYER_ADDRESS }}
@@ -397,8 +423,12 @@ jobs:
         with:
           program-id: ${{ env.PROGRAM_ID }}
           program: ${{ env.PROGRAM_NAME }}
-          rpc-url: ${{ env.DEPLOY_URL }}
-          keypair: ${{ env.DEPLOYER_KEYPAIR }}
+          rpc-url:
+            ${{ (inputs.network == 'mainnet' && secrets.MAINNET_SOLANA_DEPLOY_URL) ||
+            (inputs.network != 'mainnet' && secrets.DEVNET_SOLANA_DEPLOY_URL) || '' }}
+          keypair:
+            ${{ (inputs.network == 'mainnet' && secrets.MAINNET_DEPLOYER_KEYPAIR) ||
+            (inputs.network != 'mainnet' && secrets.DEVNET_DEPLOYER_KEYPAIR) || '' }}
           idl-authority: ${{ inputs.use-squads && env.MULTISIG_VAULT ||
             env.DEPLOYER_ADDRESS }}
 
@@ -408,8 +438,12 @@ jobs:
         if: inputs.upload_idl && inputs.use-program-metadata-idl && inputs.use-squads
         with:
           idl-path: ./target/idl/${{ env.PROGRAM_NAME }}.json
-          rpc-url: ${{ env.DEPLOY_URL }}
-          keypair: ${{ env.DEPLOYER_KEYPAIR }}
+          rpc-url:
+            ${{ (inputs.network == 'mainnet' && secrets.MAINNET_SOLANA_DEPLOY_URL) ||
+            (inputs.network != 'mainnet' && secrets.DEVNET_SOLANA_DEPLOY_URL) || '' }}
+          keypair:
+            ${{ (inputs.network == 'mainnet' && secrets.MAINNET_DEPLOYER_KEYPAIR) ||
+            (inputs.network != 'mainnet' && secrets.DEVNET_DEPLOYER_KEYPAIR) || '' }}
           buffer-authority: ${{ env.MULTISIG_VAULT }}
           program-id: ${{ env.PROGRAM_ID }}
           seed: idl
@@ -423,8 +457,12 @@ jobs:
           program-id: ${{ env.PROGRAM_ID }}
           program: ${{ env.PROGRAM_NAME }}
           buffer: ${{ steps.program-buffer.outputs.buffer }}
-          rpc-url: ${{ env.DEPLOY_URL }}
-          keypair: ${{ env.DEPLOYER_KEYPAIR }}
+          rpc-url:
+            ${{ (inputs.network == 'mainnet' && secrets.MAINNET_SOLANA_DEPLOY_URL) ||
+            (inputs.network != 'mainnet' && secrets.DEVNET_SOLANA_DEPLOY_URL) || '' }}
+          keypair:
+            ${{ (inputs.network == 'mainnet' && secrets.MAINNET_DEPLOYER_KEYPAIR) ||
+            (inputs.network != 'mainnet' && secrets.DEVNET_DEPLOYER_KEYPAIR) || '' }}
           program-keypair: ${{ secrets.PROGRAM_ADDRESS_KEYPAIR }}
 
       - name: IDL Upload (Anchor)
@@ -434,8 +472,12 @@ jobs:
           == false
         with:
           program-id: ${{ env.PROGRAM_ID }}
-          rpc-url: ${{ env.DEPLOY_URL }}
-          keypair: ${{ env.DEPLOYER_KEYPAIR }}
+          rpc-url:
+            ${{ (inputs.network == 'mainnet' && secrets.MAINNET_SOLANA_DEPLOY_URL) ||
+            (inputs.network != 'mainnet' && secrets.DEVNET_SOLANA_DEPLOY_URL) || '' }}
+          keypair:
+            ${{ (inputs.network == 'mainnet' && secrets.MAINNET_DEPLOYER_KEYPAIR) ||
+            (inputs.network != 'mainnet' && secrets.DEVNET_DEPLOYER_KEYPAIR) || '' }}
           idl-buffer: ${{ steps.idl-buffer.outputs.buffer }}
 
       - name: Metadata Upload (Program Metadata - direct)
@@ -447,8 +489,12 @@ jobs:
           program-id: ${{ env.PROGRAM_ID }}
           idl-path: ./target/idl/${{ env.PROGRAM_NAME }}.json
           seed: idl
-          rpc-url: ${{ env.DEPLOY_URL }}
-          keypair: ${{ env.DEPLOYER_KEYPAIR }}
+          rpc-url:
+            ${{ (inputs.network == 'mainnet' && secrets.MAINNET_SOLANA_DEPLOY_URL) ||
+            (inputs.network != 'mainnet' && secrets.DEVNET_SOLANA_DEPLOY_URL) || '' }}
+          keypair:
+            ${{ (inputs.network == 'mainnet' && secrets.MAINNET_DEPLOYER_KEYPAIR) ||
+            (inputs.network != 'mainnet' && secrets.DEVNET_DEPLOYER_KEYPAIR) || '' }}
           priority-fees: ${{ inputs.priority-fee }}
 
       - name: Metadata Upload (Program Metadata - Squads buffer)
@@ -458,8 +504,12 @@ jobs:
           program-id: ${{ env.PROGRAM_ID }}
           buffer: ${{ steps.metadata-buffer.outputs.buffer }}
           seed: idl
-          rpc-url: ${{ env.DEPLOY_URL }}
-          keypair: ${{ env.DEPLOYER_KEYPAIR }}
+          rpc-url:
+            ${{ (inputs.network == 'mainnet' && secrets.MAINNET_SOLANA_DEPLOY_URL) ||
+            (inputs.network != 'mainnet' && secrets.DEVNET_SOLANA_DEPLOY_URL) || '' }}
+          keypair:
+            ${{ (inputs.network == 'mainnet' && secrets.MAINNET_DEPLOYER_KEYPAIR) ||
+            (inputs.network != 'mainnet' && secrets.DEVNET_DEPLOYER_KEYPAIR) || '' }}
           priority-fees: ${{ inputs.priority-fee }}
           export: ${{ env.MULTISIG_VAULT }}
           close-buffer: "true"
@@ -477,8 +527,12 @@ jobs:
           program-id: ${{ env.PROGRAM_ID }}
           program: ${{ env.PROGRAM_NAME }}
           network: ${{ inputs.network }}
-          rpc-url: ${{ env.DEPLOY_URL }}
-          keypair: ${{ env.DEPLOYER_KEYPAIR }}
+          rpc-url:
+            ${{ (inputs.network == 'mainnet' && secrets.MAINNET_SOLANA_DEPLOY_URL) ||
+            (inputs.network != 'mainnet' && secrets.DEVNET_SOLANA_DEPLOY_URL) || '' }}
+          keypair:
+            ${{ (inputs.network == 'mainnet' && secrets.MAINNET_DEPLOYER_KEYPAIR) ||
+            (inputs.network != 'mainnet' && secrets.DEVNET_DEPLOYER_KEYPAIR) || '' }}
           repo-url: ${{ github.server_url }}/${{ github.repository }}
           commit-hash: ${{ github.sha }}
           use-squads: ${{ inputs.use-squads }}
@@ -493,7 +547,9 @@ jobs:
         if: inputs.deploy && inputs.use-squads
         uses: ./.solana-foundation-github-actions/actions/squads-program-action
         with:
-          rpc: ${{ env.DEPLOY_URL }}
+          rpc:
+            ${{ (inputs.network == 'mainnet' && secrets.MAINNET_SOLANA_DEPLOY_URL) ||
+            (inputs.network != 'mainnet' && secrets.DEVNET_SOLANA_DEPLOY_URL) || '' }}
           program: ${{ env.PROGRAM_ID }}
           buffer: ${{ steps.program-buffer.outputs.buffer }}
           idl-buffer: ${{ !inputs.use-program-metadata-idl &&
@@ -501,7 +557,9 @@ jobs:
           metadata-buffer: ${{ inputs.use-program-metadata-idl &&
             steps.metadata-buffer.outputs.buffer || '' }}
           multisig: ${{ env.MULTISIG }}
-          keypair: ${{ env.DEPLOYER_KEYPAIR }}
+          keypair:
+            ${{ (inputs.network == 'mainnet' && secrets.MAINNET_DEPLOYER_KEYPAIR) ||
+            (inputs.network != 'mainnet' && secrets.DEVNET_DEPLOYER_KEYPAIR) || '' }}
           priority-fee: ${{ inputs.priority-fee }}
           vault-index: ${{ inputs.vault-index }}
           pda-tx: ${{ steps.verify-build.outputs.pda_tx }}
@@ -509,9 +567,11 @@ jobs:
 
       - name: Squads export summary
         if: inputs.deploy && inputs.use-squads && inputs.squads-export
+        env:
+          SQUADS_TX: ${{ steps.squads-transaction.outputs.tx }}
         run: |
           echo "## Exported Squads transaction" >> $GITHUB_STEP_SUMMARY
           echo "Import into the Squads transaction builder (base58) to create the upgrade proposal:" >> $GITHUB_STEP_SUMMARY
           echo '```' >> $GITHUB_STEP_SUMMARY
-          echo "${{ steps.squads-transaction.outputs.tx }}" >> $GITHUB_STEP_SUMMARY
+          echo "$SQUADS_TX" >> $GITHUB_STEP_SUMMARY
           echo '```' >> $GITHUB_STEP_SUMMARY

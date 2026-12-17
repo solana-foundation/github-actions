@@ -13,7 +13,11 @@ runs:
   steps:
     - id: extract
       shell: bash
-      run: |
+      env:
+        SOLANA_VERSION_OVERRIDE: ${{ github.event.inputs.solana_version }}
+        ANCHOR_VERSION_OVERRIDE: ${{ github.event.inputs.anchor_version }}
+      # Only version numbers matching [0-9.]+ are written.
+      run: | # zizmor: ignore[github-env]
         set +e  # Don't exit on error
 
         # Debug information
@@ -48,8 +52,8 @@ runs:
         }
 
         # Extract Solana version
-        if [ -n "${{ github.event.inputs.solana_version }}" ]; then
-          SOLANA_VERSION="${{ github.event.inputs.solana_version }}"
+        if [ -n "$SOLANA_VERSION_OVERRIDE" ]; then
+          SOLANA_VERSION="$SOLANA_VERSION_OVERRIDE"
           echo "Using override Solana version: ${SOLANA_VERSION}"
         else
           # First try anchor.toml
@@ -83,8 +87,8 @@ runs:
         fi
 
         # Extract Anchor version
-        if [ -n "${{ github.event.inputs.anchor_version }}" ]; then
-          ANCHOR_VERSION="${{ github.event.inputs.anchor_version }}"
+        if [ -n "$ANCHOR_VERSION_OVERRIDE" ]; then
+          ANCHOR_VERSION="$ANCHOR_VERSION_OVERRIDE"
           echo "Using override Anchor version: ${ANCHOR_VERSION}"
         else
           # First try anchor.toml

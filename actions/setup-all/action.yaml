@@ -42,11 +42,12 @@ runs:
     - name: Debug Solana Version Values
       if: inputs.solana_version != ''
       shell: bash
+      env:
+        VERSION: ${{ inputs.solana_version }}
       run: |
         echo "=== Debug Solana Version Information ==="
-        VERSION="${{ inputs.solana_version }}"
         echo "Using Solana version: $VERSION"
-        echo "Cache key being used: solana-${{ runner.os }}-v0001-${{ inputs.solana_version }}"
+        echo "Cache key being used: solana-$RUNNER_OS-v0001-$VERSION"
         echo "========================="
 
     - name: Install Solana
@@ -88,11 +89,12 @@ runs:
     - name: Debug Version Values
       if: inputs.anchor_version != ''
       shell: bash
+      env:
+        VERSION: ${{ inputs.anchor_version }}
       run: |
         echo "=== Debug Version Information ==="
-        VERSION="${{ inputs.anchor_version }}"
         echo "Using Anchor version: $VERSION"
-        echo "Cache key being used: anchor-cli-${{ runner.os }}-v0003-$VERSION"
+        echo "Cache key being used: anchor-cli-$RUNNER_OS-v0003-$VERSION"
         echo "========================="
 
     - uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
@@ -118,10 +120,12 @@ runs:
     - name: Debug Version Values
       if: inputs.verify_version != ''
       shell: bash
+      env:
+        VERSION: ${{ inputs.verify_version }}
       run: |
         echo "=== Debug Version Information ==="
-        echo "Using solana-verify version: ${{ inputs.verify_version }}"
-        echo "Cache key being used: solana-verify-${{ runner.os }}-v0001-${{ inputs.verify_version }}"
+        echo "Using solana-verify version: $VERSION"
+        echo "Cache key being used: solana-verify-$RUNNER_OS-v0001-$VERSION"
         echo "========================="
 
     - uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5

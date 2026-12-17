@@ -1,0 +1,6 @@
+rules:
+  # The workflows check out the actions at the commit they run from and use
+  # them with a local `uses: ./...` path. Moving to GitHub's `$/` syntax for
+  # the workflow's own repository is separate work.
+  self-repository:
+    disable: true

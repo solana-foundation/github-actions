@@ -19,7 +19,6 @@ import {
 import {
   type FakeAccount,
   type FakeRpcFaults,
-  type RecordedRequest,
   rentExemptLamports,
   startFakeRpc
 } from '../__fixtures__/fake-rpc.js'
@@ -399,21 +398,8 @@ async function run(s: Scenario) {
   return {
     ...result,
     errorLog,
-    requests: rpc.requests.map(withoutEmptyConfig)
+    requests: rpc.requests
   }
-}
-
-// An empty trailing config object (`[{}]`) is the same request as no config
-// (`[]`); kit sends the former, web3.js sent the latter.
-function withoutEmptyConfig(request: RecordedRequest): RecordedRequest {
-  const params = request.params as unknown[]
-  const last = params[params.length - 1]
-  const isEmptyConfig =
-    typeof last === 'object' &&
-    last !== null &&
-    !Array.isArray(last) &&
-    Object.keys(last).length === 0
-  return isEmptyConfig ? { ...request, params: params.slice(0, -1) } : request
 }
 
 describe('main() end to end', () => {

@@ -112,7 +112,7 @@ jobs:
         id: export
         uses: ./actions/squads-program-action
         with:
-          rpc: ${{ steps.net.outputs.kit-rpc-url }}
+          rpc: ${{ steps.net.outputs.rpc-url }}
           program: ${{ steps.net.outputs.program-id }}
           buffer: ${{ steps.program-buffer.outputs.buffer }}
           metadata-buffer: ${{ steps.metadata-buffer.outputs.buffer }}
@@ -131,7 +131,7 @@ jobs:
       - name: Create the Squads vault transaction
         uses: ./actions/squads-program-action
         with:
-          rpc: ${{ steps.net.outputs.kit-rpc-url }}
+          rpc: ${{ steps.net.outputs.rpc-url }}
           program: ${{ steps.net.outputs.program-id }}
           buffer: ${{ steps.program-buffer.outputs.buffer }}
           metadata-buffer: ${{ steps.metadata-buffer.outputs.buffer }}
@@ -140,7 +140,7 @@ jobs:
 
       - name: Approve and execute as a multisig member
         env:
-          RPC_URL: ${{ steps.net.outputs.kit-rpc-url }}
+          RPC_URL: ${{ steps.net.outputs.rpc-url }}
           MULTISIG: ${{ steps.net.outputs.multisig }}
           APPROVER_KEYPAIR_FILE: ${{ steps.net.outputs.approver-keypair-file }}
         run: node actions/squads-program-action/dist/e2e-harness.js approve-execute "$RPC_URL" "$MULTISIG" "$APPROVER_KEYPAIR_FILE"
@@ -177,7 +177,7 @@ jobs:
 
       - name: Propose closing the spare buffer
         env:
-          RPC_URL: ${{ steps.net.outputs.kit-rpc-url }}
+          RPC_URL: ${{ steps.net.outputs.rpc-url }}
           MULTISIG: ${{ steps.net.outputs.multisig }}
           BUFFER: ${{ steps.spare-buffer.outputs.buffer }}
           DEPLOYER_KEYPAIR_FILE: ${{ steps.net.outputs.deployer-keypair-file }}
@@ -188,7 +188,7 @@ jobs:
 
       - name: Approve and execute the close
         env:
-          RPC_URL: ${{ steps.net.outputs.kit-rpc-url }}
+          RPC_URL: ${{ steps.net.outputs.rpc-url }}
           MULTISIG: ${{ steps.net.outputs.multisig }}
           APPROVER_KEYPAIR_FILE: ${{ steps.net.outputs.approver-keypair-file }}
         run: node actions/squads-program-action/dist/e2e-harness.js approve-execute "$RPC_URL" "$MULTISIG" "$APPROVER_KEYPAIR_FILE"
@@ -211,7 +211,6 @@ jobs:
           name: squads-surfnet-logs
           path: |
             ${{ runner.temp }}/surfpool.log
-            ${{ runner.temp }}/rpc-shim.log
             ${{ runner.temp }}/.surfpool/logs/
 
   direct:
@@ -290,5 +289,4 @@ jobs:
           name: direct-surfnet-logs
           path: |
             ${{ runner.temp }}/surfpool.log
-            ${{ runner.temp }}/rpc-shim.log
             ${{ runner.temp }}/.surfpool/logs/

@@ -3970,13 +3970,6 @@ function applyDefaultCommitment({
         }
         return nextParams;
       }
-    } else {
-      const nextParams = [...params];
-      nextParams[optionsObjectPositionInParams] = {
-        ...paramInTargetPosition,
-        [commitmentPropertyName]: overrideCommitment
-      };
-      return nextParams;
     }
   }
   return params;

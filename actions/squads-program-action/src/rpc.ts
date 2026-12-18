@@ -27,7 +27,11 @@ export function createRpcClient(url: string): SolanaRpc {
   return createRpc({
     api: createSolanaRpcApi({
       ...DEFAULT_RPC_CONFIG,
-      defaultCommitment: undefined
+      // kit treats `finalized` as the server default and leaves requests
+      // untouched. `undefined` instead adds `{ commitment: undefined }`, which
+      // serializes to `{}` and makes Agave reject methods whose config
+      // requires `commitment`, such as getMinimumBalanceForRentExemption.
+      defaultCommitment: 'finalized'
     }),
     transport: createDefaultRpcTransport({ url })
   })

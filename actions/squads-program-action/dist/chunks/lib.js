@@ -107,13 +107,13 @@ async function getAnchorIdlAddress(programId) {
 /**
  * Like kit's `createSolanaRpc`, but without its default `confirmed`
  * commitment: requests that don't set one use the node's default
- * (`finalized`), as the action's previous @solana/web3.js `Connection` did.
+ * (`finalized`).
  */
 function createRpcClient(url) {
     return createRpc({
         api: createSolanaRpcApi({
             ...DEFAULT_RPC_CONFIG,
-            defaultCommitment: undefined
+            defaultCommitment: 'finalized'
         }),
         transport: createDefaultRpcTransport({ url })
     });

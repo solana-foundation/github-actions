@@ -22,9 +22,6 @@ outputs:
   rpc-url:
     description: "Surfnet RPC URL"
     value: http://127.0.0.1:8899
-  kit-rpc-url:
-    description: "RPC URL for clients built on @solana/kit; see e2e/rpc-shim.mjs"
-    value: http://127.0.0.1:8999
   deployer:
     description: "Deployer address"
     value: ${{ steps.setup.outputs.deployer }}
@@ -76,21 +73,20 @@ runs:
       run: |
         set -euo pipefail
         nohup surfpool start --ci --no-deploy --airdrop-amount 0 > surfpool.log 2>&1 &
-        nohup node "$GITHUB_ACTION_PATH/../rpc-shim.mjs" 8999 http://127.0.0.1:8899 > rpc-shim.log 2>&1 &
         for _ in $(seq 1 60); do
           if curl -fsS -X POST -H 'content-type: application/json' \
-            -d '{"jsonrpc":"2.0","id":1,"method":"getHealth"}' http://127.0.0.1:8999 | grep -q '"ok"'; then
+            -d '{"jsonrpc":"2.0","id":1,"method":"getHealth"}' http://127.0.0.1:8899 | grep -q '"ok"'; then
             exit 0
           fi
           sleep 1
         done
-        cat surfpool.log rpc-shim.log
+        cat surfpool.log
         exit 1
 
     - name: Create keypairs and multisig
       id: setup
       shell: bash
-      run: node "$GITHUB_ACTION_PATH/../../actions/squads-program-action/dist/e2e-harness.js" setup http://127.0.0.1:8999 "$RUNNER_TEMP/e2e-keys" >> "$GITHUB_OUTPUT"
+      run: node "$GITHUB_ACTION_PATH/../../actions/squads-program-action/dist/e2e-harness.js" setup http://127.0.0.1:8899 "$RUNNER_TEMP/e2e-keys" >> "$GITHUB_OUTPUT"
 
     # The fixture programs are mainnet programs the surfnet forks on demand:
     # SPL Memo as v1 and the larger Associated Token Account program as v2, so

@@ -13,6 +13,18 @@ inputs:
       to verify-build to keep the verify-PDA aligned."
     required: false
     default: ""
+  arch:
+    description:
+      "solana-verify --arch. Empty omits the flag. Pass the same value
+      to verify-build to keep the verify-PDA aligned."
+    required: false
+    default: "v3"
+  cargo-build-sbf-args:
+    description:
+      "Override solana-verify's --cargo-build-sbf-args. Pass the same value
+      to verify-build to keep the verify-PDA aligned."
+    required: false
+    default: ""
 
 runs:
   using: "composite"
@@ -28,6 +40,8 @@ runs:
       env:
         FEATURES_INPUT: ${{ inputs.features }}
         BASE_IMAGE: ${{ inputs.base-image }}
+        ARCH: ${{ inputs.arch }}
+        CARGO_BUILD_SBF_ARGS: ${{ inputs.cargo-build-sbf-args }}
         PROGRAM: ${{ inputs.program }}
       run: |
         FEATURES=""
@@ -38,5 +52,12 @@ runs:
         if [ -n "$BASE_IMAGE" ]; then
           BASE_IMAGE_ARG="--base-image $BASE_IMAGE"
         fi
+        BUILD_ARGS=()
+        if [ -n "$ARCH" ]; then
+          BUILD_ARGS+=(--arch "$ARCH")
+        fi
+        if [ -n "$CARGO_BUILD_SBF_ARGS" ]; then
+          BUILD_ARGS+=("--cargo-build-sbf-args=$CARGO_BUILD_SBF_ARGS")
+        fi
         # Run solana-verify directly without Docker
-        ~/.cargo/bin/solana-verify build $BASE_IMAGE_ARG --library-name "$PROGRAM" -- $FEATURES
+        ~/.cargo/bin/solana-verify build $BASE_IMAGE_ARG "${BUILD_ARGS[@]}" --library-name "$PROGRAM" -- $FEATURES

@@ -7,11 +7,22 @@ inputs:
   features:
     description: "Features that will be passed into the build"
     required: false
+  arch:
+    description:
+      "cargo build-sbf --arch for the program binary. Empty omits the flag
+      and builds cargo build-sbf's default, SBPFv0, which clusters no longer
+      accept for new deployments. Needs a Solana toolchain that supports the
+      chosen arch."
+    required: false
+    default: "v3"
 runs:
   using: "composite"
   steps:
     - name: Build Program
       shell: bash
+      env:
+        PROGRAM: ${{ inputs.program }}
+        ARCH: ${{ inputs.arch }}
       run: |
         echo "Building Anchor program: ${{ inputs.program }} to get IDL"
         FEATURES="${{ inputs.features }}"
@@ -25,7 +36,16 @@ runs:
           IGNORE_KEYS="--ignore-keys"
         fi
 
-        anchor build -p ${{ inputs.program }} $IGNORE_KEYS -- $FEATURES
+        if [ -z "$ARCH" ]; then
+          anchor build -p "$PROGRAM" $IGNORE_KEYS -- $FEATURES
+          exit 0
+        fi
+
+        # anchor build also passes its cargo args to the IDL build's cargo test,
+        # which rejects --arch, so the binary and the IDL are built separately.
+        anchor build -p "$PROGRAM" $IGNORE_KEYS --no-idl -- $FEATURES --arch "$ARCH"
+        mkdir -p target/idl target/types
+        anchor idl build -p "$PROGRAM" -o "target/idl/$PROGRAM.json" -t "target/types/$PROGRAM.ts" -- $FEATURES
     - name: Copy artifacts from container
       shell: bash
       run: |

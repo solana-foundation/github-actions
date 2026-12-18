@@ -72,7 +72,7 @@ on:
         required: false
         default: ""
       arch:
-        description: "solana-verify --arch for the verified build and verify PDA. Empty omits the flag."
+        description: "SBPF arch for the Anchor build, the verified build and the verify PDA. Empty omits the flag."
         type: string
         required: false
         default: "v3"
@@ -301,6 +301,7 @@ jobs:
         with:
           program: ${{ env.PROGRAM_NAME }}
           features: ${{ inputs.features }}
+          arch: ${{ inputs.arch }}
 
       - name: Build Verified
         uses: ./.solana-foundation-github-actions/actions/build-verified

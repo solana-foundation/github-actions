@@ -355,6 +355,10 @@ These actions use the [program-metadata](https://github.com/solana-program/progr
 ### Additional Actions
 
 - `build-anchor`: Specialized Anchor program builder
+  - Inputs:
+    - `program`: Program name to build
+    - `features`: Optional Cargo features to enable
+    - `arch`: `cargo build-sbf --arch`, default `v3`; empty omits the flag and builds SBPFv0, which clusters reject for new deployments
 - `program-upgrade`: Handles the exteding of the program account in case the program is getting bigger and either sets the buffer or skips that in case of squads deploy
 - `idl-upload`: Either sets the Anchor IDL buffer or skips that in case of squads deploy
 - `verify-build`: Writes the signer's verify PDA and queues a remote build with `solana-verify remote submit-job` on mainnet and devnet (or any cluster with the `remote-url` input), recording the hash before deploy so the buffer is resolvable via the osec api; with squads also exports the program-authority PDA tx (`pda_tx`) for the multisig

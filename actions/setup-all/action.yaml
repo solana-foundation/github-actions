@@ -29,7 +29,7 @@ runs:
     - run: git submodule update --init --recursive --depth 1
       shell: bash
 
-    - uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       if: inputs.solana_version != ''
       name: Cache Solana Tool Suite
       id: cache-solana
@@ -95,7 +95,7 @@ runs:
         echo "Cache key being used: anchor-cli-${{ runner.os }}-v0003-$VERSION"
         echo "========================="
 
-    - uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       if: inputs.anchor_version != ''
       name: Cache Anchor Cli
       id: cache-anchor-cli
@@ -124,7 +124,7 @@ runs:
         echo "Cache key being used: solana-verify-${{ runner.os }}-v0001-${{ inputs.verify_version }}"
         echo "========================="
 
-    - uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       if: inputs.verify_version != ''
       name: Cache Solana Verify
       id: cache-solana-verify
@@ -149,7 +149,7 @@ runs:
       with:
         node-version: ${{ inputs.node_version }}
 
-    - uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       name: Cache Toml Cli
       id: cache-toml-cli
       with:

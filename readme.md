@@ -424,6 +424,17 @@ npx ts-node scripts/squad-closebuffer.ts \
  --program "BhV84MZrRnEvtWLdWMRJGJr1GbusxfVMHAwc3pq92g4z"
 ```
 
+# Release v0.2.19
+
+## New Features
+
+- `build-verified`, `verify-build`: new `arch` input passed to `solana-verify --arch`, default `v3`, since SIMD-0500 rejects new SBPF v0, v1 and v2 deploys on mainnet and devnet; set it to an empty string to omit the flag
+- `build-verified`, `verify-build`: new `cargo-build-sbf-args` input passed to `solana-verify --cargo-build-sbf-args`, for example `--tools-version v1.54` to pin platform tools
+
+## Breaking Changes
+
+- Builds now default to SBPF v3, so the program hash changes; base images older than 2.2 reject `--arch v3`, set `arch: ""` to keep the old behavior
+
 # Release v0.2.18
 
 ## New Features

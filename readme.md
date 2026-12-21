@@ -298,6 +298,7 @@ Generated client:
     - `export-verify-pda`: Export a verify PDA transaction
     - `repo-url`: GitHub repository URL for the verify PDA transaction
     - `commit-hash`: Git commit hash for the verify PDA transaction
+    - `base-image`, `features`, `arch` (default `v3`) and `cargo-build-sbf-args`: solana-verify build settings for the verify PDA transaction; pass the values the program in the buffer was built with
     - `network`: Target network for the verify PDA transaction (default: `mainnet`; remote verification is skipped elsewhere)
 
 - `write-idl-buffer`: Writes an Anchor IDL buffer that will then later be set either from the provided keypair or from the squads multisig

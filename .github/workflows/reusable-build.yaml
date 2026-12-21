@@ -81,6 +81,11 @@ on:
         type: string
         required: false
         default: ""
+      base-image:
+        description: "solana-verify --base-image for the verified build and verify PDA. Empty lets solana-verify pick an image from the solana-program version in Cargo.lock."
+        type: string
+        required: false
+        default: ""
       override-solana-version:
         description:
           "The version is taken from the cargo.lock but you can also override
@@ -311,6 +316,7 @@ jobs:
           features: ${{ inputs.features }}
           arch: ${{ inputs.arch }}
           cargo-build-sbf-args: ${{ inputs.cargo-build-sbf-args }}
+          base-image: ${{ inputs.base-image }}
 
       - name: Create local artifacts directory
         run: |
@@ -486,6 +492,7 @@ jobs:
           vault-address: ${{ env.MULTISIG_VAULT }}
           arch: ${{ inputs.arch }}
           cargo-build-sbf-args: ${{ inputs.cargo-build-sbf-args }}
+          base-image: ${{ inputs.base-image }}
 
       - name:
           Create squads program upgrade transaction (set Idl buffer, verify pda, set

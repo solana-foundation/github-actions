@@ -109,6 +109,15 @@ There are three examples:
 - [Native Program](https://github.com/Woody4618/native-solana-github-action-example)
 - [Anchor Program using Squads](https://github.com/Woody4618/workflow-tutorial)
 
+### Choosing the verified build image
+
+The verified build and the verify PDA run in the Docker image that `solana-verify` picks from the `solana-program` version in `Cargo.lock`. Anchor 0.31 projects lock `solana-program` 2.3.0, and that image builds `arch: v3` programs in an older SBPF v3 layout that Solana CLI 4.x rejects when it writes the buffer (`Failed to parse ELF file: invalid file header`). Set `base-image` to an image with a newer toolchain:
+
+```yaml
+with:
+  base-image: "solanafoundation/solana-verifiable-build:4.1.2"
+```
+
 ### How the workflows load the actions
 
 `reusable-build.yaml`, `test.yaml` and `cu-benchmark.yml` check this repository out into `.solana-foundation-github-actions/` inside your workspace, at the same commit as the workflow you pinned, and run the actions from there. A workflow and the actions it runs therefore always come from one commit. Do not commit that directory or run tools over it.

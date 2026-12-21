@@ -64,6 +64,22 @@ inputs:
     description: "Target network (mainnet/devnet) for the verify PDA export; remote verification only runs on mainnet"
     required: false
     default: "mainnet"
+  base-image:
+    description: "solana-verify --base-image for the verify PDA. Must match how the program in the buffer was built."
+    required: false
+    default: ""
+  features:
+    description: "Comma-separated cargo features for the verify PDA. Must match how the program in the buffer was built."
+    required: false
+    default: ""
+  arch:
+    description: "solana-verify --arch for the verify PDA. Empty omits the flag. Must match how the program in the buffer was built."
+    required: false
+    default: "v3"
+  cargo-build-sbf-args:
+    description: "solana-verify --cargo-build-sbf-args for the verify PDA. Must match how the program in the buffer was built."
+    required: false
+    default: ""
 
 outputs:
   buffer:
@@ -143,6 +159,10 @@ runs:
         use-squads: "true"
         vault-address: ${{ inputs.squads-vault }}
         export-encoding: base64
+        base-image: ${{ inputs.base-image }}
+        features: ${{ inputs.features }}
+        arch: ${{ inputs.arch }}
+        cargo-build-sbf-args: ${{ inputs.cargo-build-sbf-args }}
 
     - name: Unlink sibling actions
       if: always()

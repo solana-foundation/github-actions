@@ -122,6 +122,68 @@ with:
 
 `reusable-build.yaml`, `test.yaml` and `cu-benchmark.yml` check this repository out into `.solana-foundation-github-actions/` inside your workspace, at the same commit as the workflow you pinned, and run the actions from there. A workflow and the actions it runs therefore always come from one commit. Do not commit that directory or run tools over it.
 
+### Jobs and permissions
+
+`reusable-build.yaml` runs three jobs:
+
+| Job      | Permissions                | What it does                                                                                                 |
+| -------- | -------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `check`  | none                       | Fails early when an input or secret is missing or conflicts. Sees only whether each secret is set            |
+| `build`  | `contents: read`           | Builds the program and uploads the `.so` and IDL as artifacts. References no secrets                         |
+| `deploy` | whatever the caller grants | Downloads the artifacts, gets the keys, writes buffers, upgrades or creates the Squads transaction, verifies |
+
+The program build, and the `build.rs` of every dependency, runs only in `build`, which holds no deploy key and cannot request an OIDC token. `deploy` installs its tools without `actions/cache`, because the build job can write to the cache. It runs only when `deploy`, `upload_idl` or `verify` is true. A build-only run no longer needs the deploy key or RPC URL.
+
+On the GitHub-secrets path the build job references no secrets, but GitHub may still deliver the secrets you pass to the workflow to every job's runner. Only the Doppler path below keeps the keys out of the build job completely.
+
+### Deploy keys from Doppler
+
+The deploy job can fetch the deploy key, RPC URL and program keypair from [Doppler](https://www.doppler.com/) with GitHub OIDC instead of reading them from GitHub secrets. GitHub then stores no key and no Doppler token. See [actions/doppler-secret](../actions/doppler-secret/README.md) for how to set up the Doppler service account identity.
+
+```yaml
+jobs:
+  release:
+    # A reusable workflow can only narrow the permissions it is given, so the
+    # caller grants id-token: write for the deploy job to log in to Doppler.
+    permissions:
+      contents: read
+      id-token: write
+    uses: solana-foundation/github-actions/.github/workflows/reusable-build.yaml@<release-tag-or-commit-sha>
+    with:
+      program: "transaction_example"
+      program-id: "YOUR_PROGRAM_ID"
+      network: "mainnet"
+      deploy: true
+      upload_idl: true
+      verify: true
+      use-squads: true
+      environment: mainnet
+      doppler-identity-id: ${{ vars.DOPPLER_MAINNET_IDENTITY_ID }}
+      doppler-project: my-program
+      doppler-config: prd
+    secrets:
+      MAINNET_MULTISIG: ${{ secrets.MAINNET_MULTISIG }}
+      MAINNET_MULTISIG_VAULT: ${{ secrets.MAINNET_MULTISIG_VAULT }}
+```
+
+| Input                 | Default | Meaning                                                                                                                            |
+| --------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `environment`         | `""`    | GitHub environment for the deploy job. Puts the environment in the OIDC `sub` claim and lets you require reviewers before a deploy |
+| `doppler-identity-id` | `""`    | Turns on Doppler. Keys and RPC URLs then come from Doppler, and passing them as secrets fails the run                              |
+| `doppler-project`     | `""`    | Doppler project                                                                                                                    |
+| `doppler-config`      | `""`    | Doppler config for this network, such as `dev` or `prd`                                                                            |
+| `doppler-audience`    | `""`    | OIDC audience the identity trusts. Empty means `https://github.com/<repository owner>`                                             |
+
+The Doppler config holds the same names as the GitHub secrets:
+
+- `DEVNET_DEPLOYER_KEYPAIR` or `MAINNET_DEPLOYER_KEYPAIR`, as a JSON byte array
+- `DEVNET_SOLANA_DEPLOY_URL` or `MAINNET_SOLANA_DEPLOY_URL`
+- `PROGRAM_ADDRESS_KEYPAIR`, only for the first deploy without Squads. The deploy job fetches it only when the program does not exist yet.
+
+To move a repository to Doppler, copy those values into Doppler, switch the caller to the inputs above, and delete the keys and RPC URLs from GitHub secrets after the first successful run. The multisig and vault addresses are public and stay as they are.
+
+The Doppler identity's subject should be `repo:<owner>/<repo>:environment:<environment>`. Give that environment required reviewers and a deployment rule that allows only protected branches or release tags, because the subject names only the repository and environment.
+
 ### Required Secrets for specific actions
 
 Some of the options of the build workflow require you to add secrets to your repository:
@@ -462,11 +524,13 @@ Follow the instructions [here](https://nektosact.com/installation/index.html) to
 1. Build
 
 You need to copy the workflow file to your local `.github/workflows` directory because act does not support reusable workflows.
+The deploy job gets the program from the build job's artifacts, so pass `--artifact-server-path`. Doppler does not work under act, because act cannot issue GitHub OIDC tokens.
 Just pick the parameters you want. This is using act to run the workflow locally. Good for testing or if you dont want to install anything because this is running in docker and outputs the build artifacts as well.
 
 ```bash
 act -W .github/workflows/reusable-build.yaml \
  --container-architecture linux/amd64 \
+ --artifact-server-path /tmp/act-artifacts \
  --secret-file .secrets \
  workflow_dispatch \
  --input program=transaction-example \

@@ -18,6 +18,10 @@ inputs:
     description: "Node version to install (leave empty to skip)"
     required: false
     default: ""
+  cache:
+    description: "Restore and save the installed tools with actions/cache. Set to false in a job that signs, because any earlier job that can write the cache could plant tampered tools in it."
+    required: false
+    default: "true"
 
 runs:
   using: "composite"
@@ -30,7 +34,7 @@ runs:
       shell: bash
 
     - uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
-      if: inputs.solana_version != ''
+      if: inputs.cache != 'false' && inputs.solana_version != ''
       name: Cache Solana Tool Suite
       id: cache-solana
       with:
@@ -98,7 +102,7 @@ runs:
         echo "========================="
 
     - uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
-      if: inputs.anchor_version != ''
+      if: inputs.cache != 'false' && inputs.anchor_version != ''
       name: Cache Anchor Cli
       id: cache-anchor-cli
       with:
@@ -129,7 +133,7 @@ runs:
         echo "========================="
 
     - uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
-      if: inputs.verify_version != ''
+      if: inputs.cache != 'false' && inputs.verify_version != ''
       name: Cache Solana Verify
       id: cache-solana-verify
       with:
@@ -154,6 +158,7 @@ runs:
         node-version: ${{ inputs.node_version }}
 
     - uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+      if: inputs.cache != 'false'
       name: Cache Toml Cli
       id: cache-toml-cli
       with:

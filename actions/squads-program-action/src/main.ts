@@ -1,4 +1,5 @@
 import * as core from '@actions/core'
+import { readFileSync } from 'node:fs'
 import { main as squadUpgradeMain } from './squad-upgrade.js'
 
 /**
@@ -15,7 +16,10 @@ export async function run(): Promise<void> {
     const idlBuffer = core.getInput('idl-buffer')
     const metadataBuffer = core.getInput('metadata-buffer')
     const multisig = core.getInput('multisig')
-    const keypair = core.getInput('keypair')
+    const keypair = readKeypair(
+      core.getInput('keypair'),
+      core.getInput('keypair-path')
+    )
     const priorityFee = parseInt(core.getInput('priority-fee') || '100000', 10)
     const vaultIndex = parseInt(core.getInput('vault-index') || '0', 10)
     const pdaTx = core.getInput('pda-tx')
@@ -49,4 +53,20 @@ export async function run(): Promise<void> {
     // Fail the workflow run if an error occurs
     if (error instanceof Error) core.setFailed(error.message)
   }
+}
+
+/**
+ * Returns the keypair JSON from either the `keypair` input or the file named
+ * by the `keypair-path` input, or an empty string when neither is set. The
+ * file is read as given and left in place.
+ *
+ * @param keypair Value of the `keypair` input.
+ * @param keypairPath Value of the `keypair-path` input.
+ * @returns The keypair as a JSON byte array string, or `''`.
+ */
+export function readKeypair(keypair: string, keypairPath: string): string {
+  if (keypair && keypairPath)
+    throw new Error("Set either 'keypair' or 'keypair-path', not both")
+  if (!keypairPath) return keypair
+  return readFileSync(keypairPath, 'utf8')
 }

@@ -40,6 +40,9 @@ outputs:
   program-keypair:
     description: "Program address keypair as a JSON byte array"
     value: ${{ steps.setup.outputs.program-keypair }}
+  program-keypair-file:
+    description: "Path to the program address keypair file"
+    value: ${{ steps.setup.outputs.program-keypair-file }}
   multisig:
     description: "Squads multisig address"
     value: ${{ steps.setup.outputs.multisig }}

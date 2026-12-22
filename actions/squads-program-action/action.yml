@@ -31,7 +31,13 @@ inputs:
   keypair:
     description:
       "Byte array of the keypair. Needs at least proposer permission in squads.
-      Format: [23,42,53...]. Not required when export is true."
+      Format: [23,42,53...]. Not required when export is true. Set this or
+      keypair-path."
+    required: false
+  keypair-path:
+    description:
+      "Path to a keypair file to use instead of keypair, in the same format.
+      The action reads the file and does not change or delete it."
     required: false
   pda-tx:
     description:

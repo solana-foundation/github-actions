@@ -1,4 +1,5 @@
 import { g as getInput, s as setOutput, a as setFailed } from './chunks/actions.js';
+import { readFileSync } from 'node:fs';
 import { m as main } from './chunks/lib.js';
 import 'assert';
 import 'node:assert';
@@ -57,7 +58,7 @@ async function run() {
         const idlBuffer = getInput('idl-buffer');
         const metadataBuffer = getInput('metadata-buffer');
         const multisig = getInput('multisig');
-        const keypair = getInput('keypair');
+        const keypair = readKeypair(getInput('keypair'), getInput('keypair-path'));
         const priorityFee = parseInt(getInput('priority-fee') || '100000', 10);
         const vaultIndex = parseInt(getInput('vault-index') || '0', 10);
         const pdaTx = getInput('pda-tx');
@@ -93,6 +94,22 @@ async function run() {
         if (error instanceof Error)
             setFailed(error.message);
     }
+}
+/**
+ * Returns the keypair JSON from either the `keypair` input or the file named
+ * by the `keypair-path` input, or an empty string when neither is set. The
+ * file is read as given and left in place.
+ *
+ * @param keypair Value of the `keypair` input.
+ * @param keypairPath Value of the `keypair-path` input.
+ * @returns The keypair as a JSON byte array string, or `''`.
+ */
+function readKeypair(keypair, keypairPath) {
+    if (keypair && keypairPath)
+        throw new Error("Set either 'keypair' or 'keypair-path', not both");
+    if (!keypairPath)
+        return keypair;
+    return readFileSync(keypairPath, 'utf8');
 }
 
 /**

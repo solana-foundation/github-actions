@@ -1,0 +1,38 @@
+name: "Doppler Secret"
+description: "Fetches one secret from Doppler with a GitHub OIDC token and writes it to a private file under RUNNER_TEMP"
+inputs:
+  identity-id:
+    description: "Doppler service account identity ID. Not secret; store it in a repository variable."
+    required: true
+  project:
+    description: "Doppler project"
+    required: true
+  config:
+    description: "Doppler config, such as dev or prd"
+    required: true
+  name:
+    description: "Name of the secret to fetch, such as MAINNET_DEPLOYER_KEYPAIR"
+    required: true
+  format:
+    description: "keypair checks that the value is a Solana keypair as a JSON array of 64 bytes and sets the pubkey output. text accepts any non-empty value, such as an RPC URL."
+    required: false
+    default: "keypair"
+  audience:
+    description: "OIDC audience. Must match the identity's audience in Doppler. Empty means https://github.com/<repository owner>."
+    required: false
+    default: ""
+  api-host:
+    description: "Doppler API host"
+    required: false
+    default: "api.doppler.com"
+
+outputs:
+  path:
+    description: "Path of a file only the runner user can read, under RUNNER_TEMP, that holds the secret. Deleted when the job ends."
+  pubkey:
+    description: "Base58 public key of the keypair. Set only for format keypair."
+
+runs:
+  using: node24
+  main: index.mjs
+  post: post.mjs

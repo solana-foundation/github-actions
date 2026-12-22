@@ -11,8 +11,11 @@ inputs:
     description: "Solana RPC URL"
     required: true
   keypair:
-    description: "The keypair to use for buffer creation"
-    required: true
+    description: "The keypair to use for buffer creation, as a JSON byte array. Set this or keypair-path."
+    required: false
+  keypair-path:
+    description: "Path to the keypair file to use instead of keypair. The action reads the file and does not change or delete it."
+    required: false
   idl-authority:
     description: "The address of the idl buffer authority"
     required: true
@@ -25,14 +28,14 @@ outputs:
 runs:
   using: "composite"
   steps:
-    - name: Write keypair
+    - name: Resolve keypair
       id: keypair
       shell: bash
       env:
         DEPLOY_KEYPAIR: ${{ inputs.keypair }}
+        DEPLOY_KEYPAIR_PATH: ${{ inputs.keypair-path }}
       run: |
-        path=$("$GITHUB_ACTION_PATH/../../scripts/write-key-file.sh" DEPLOY_KEYPAIR)
-        echo "path=$path" >> "$GITHUB_OUTPUT"
+        "$GITHUB_ACTION_PATH/../../scripts/resolve-key-file.sh" keypair DEPLOY_KEYPAIR DEPLOY_KEYPAIR_PATH >> "$GITHUB_OUTPUT"
 
     - name: Check if IDL exists
       id: check-idl
@@ -191,6 +194,6 @@ runs:
       if: always()
       shell: bash
       env:
-        KEYPAIR_PATH: ${{ steps.keypair.outputs.path }}
+        KEYPAIR_TEMP_PATH: ${{ steps.keypair.outputs.temp_path }}
       run: |
-        [ -z "$KEYPAIR_PATH" ] || rm -f "$KEYPAIR_PATH"
+        [ -z "$KEYPAIR_TEMP_PATH" ] || rm -f "$KEYPAIR_TEMP_PATH"

@@ -14,31 +14,42 @@ inputs:
     description: "Solana RPC URL"
     required: true
   keypair:
-    description: "Deployer keypair"
-    required: true
+    description: "Deployer keypair, as a JSON byte array. Set this or keypair-path."
+    required: false
+  keypair-path:
+    description: "Path to the deployer keypair file to use instead of keypair. The action reads the file and does not change or delete it."
+    required: false
   program-keypair:
-    description: "Program address keypair for initial deployment"
+    description: "Program address keypair for initial deployment, as a JSON byte array. Set this or program-keypair-path, or neither for an upgrade."
+    required: false
+  program-keypair-path:
+    description: "Path to the program address keypair file to use instead of program-keypair. The action reads the file and does not change or delete it."
     required: false
 
 runs:
   using: "composite"
   steps:
-    - name: Write keypairs and optionally verify program-id keypair
+    - name: Resolve keypairs and optionally verify program-id keypair
       id: keypair
       shell: bash
       env:
         DEPLOY_KEYPAIR: ${{ inputs.keypair }}
+        DEPLOY_KEYPAIR_PATH: ${{ inputs.keypair-path }}
         PROGRAM_KEYPAIR: ${{ inputs.program-keypair }}
+        PROGRAM_KEYPAIR_PATH: ${{ inputs.program-keypair-path }}
         PROGRAM_ID: ${{ inputs.program-id }}
       run: |
-        WRITE_KEY_FILE="$GITHUB_ACTION_PATH/../../scripts/write-key-file.sh"
-        path=$("$WRITE_KEY_FILE" DEPLOY_KEYPAIR)
-        echo "path=$path" >> "$GITHUB_OUTPUT"
+        RESOLVE_KEY_FILE="$GITHUB_ACTION_PATH/../../scripts/resolve-key-file.sh"
+        "$RESOLVE_KEY_FILE" keypair DEPLOY_KEYPAIR DEPLOY_KEYPAIR_PATH >> "$GITHUB_OUTPUT"
 
-        if [ -z "$PROGRAM_KEYPAIR" ]; then
+        program=$("$RESOLVE_KEY_FILE" --optional program-keypair PROGRAM_KEYPAIR PROGRAM_KEYPAIR_PATH)
+        program_path=$(sed -n 's/^path=//p' <<< "$program")
+        program_temp_path=$(sed -n 's/^temp_path=//p' <<< "$program")
+        echo "program_temp_path=$program_temp_path" >> "$GITHUB_OUTPUT"
+
+        if [ -z "$program_path" ]; then
           echo "ℹ️ No program-keypair provided — skipping program-id verification."
         else
-          program_path=$("$WRITE_KEY_FILE" PROGRAM_KEYPAIR)
           echo "program_path=$program_path" >> "$GITHUB_OUTPUT"
 
           echo "🔍 Verifying program-keypair matches inputs.program-id..."
@@ -61,7 +72,7 @@ runs:
       env:
         PROGRAM_ID: ${{ inputs.program-id }}
         RPC_URL: ${{ inputs.rpc-url }}
-        HAS_PROGRAM_KEYPAIR: ${{ inputs.program-keypair != '' }}
+        HAS_PROGRAM_KEYPAIR: ${{ steps.keypair.outputs.program_path != '' }}
       run: |
         if solana program show "$PROGRAM_ID" --url "$RPC_URL" 2>&1 | grep -q "Data Length:"; then
           echo "exists=true" >> $GITHUB_OUTPUT
@@ -136,8 +147,8 @@ runs:
       if: always()
       shell: bash
       env:
-        KEYPAIR_PATH: ${{ steps.keypair.outputs.path }}
-        PROGRAM_KEYPAIR_PATH: ${{ steps.keypair.outputs.program_path }}
+        KEYPAIR_TEMP_PATH: ${{ steps.keypair.outputs.temp_path }}
+        PROGRAM_KEYPAIR_TEMP_PATH: ${{ steps.keypair.outputs.program_temp_path }}
       run: |
-        [ -z "$KEYPAIR_PATH" ] || rm -f "$KEYPAIR_PATH"
-        [ -z "$PROGRAM_KEYPAIR_PATH" ] || rm -f "$PROGRAM_KEYPAIR_PATH"
+        [ -z "$KEYPAIR_TEMP_PATH" ] || rm -f "$KEYPAIR_TEMP_PATH"
+        [ -z "$PROGRAM_KEYPAIR_TEMP_PATH" ] || rm -f "$PROGRAM_KEYPAIR_TEMP_PATH"

@@ -43,8 +43,12 @@ build, upload, and verify steps.
     # Required: Squads multisig address
     multisig: ${{ secrets.MULTISIG }}
 
-    # Required: Byte array of the keypair. Needs to have proposer permission in squads. Format: [23,42,53...]
+    # Required unless export is true: Byte array of the keypair. Needs to have proposer permission in squads. Format: [23,42,53...]
     keypair: ${{ secrets.KEYPAIR }}
+
+    # Alternative to keypair: path to a keypair file in the same format, for example
+    # the path output of actions/doppler-secret. The action does not delete the file.
+    # keypair-path: ${{ steps.deployer.outputs.path }}
 
     # Optional: Priority fee in lamports for the transaction (default: 100000)
     priority-fee: 100000

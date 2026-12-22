@@ -11,8 +11,11 @@ inputs:
     description: "Solana RPC URL"
     required: true
   keypair:
-    description: "Payer keypair used for buffer preparation. It does not need to be a Squads member."
-    required: true
+    description: "Payer keypair used for buffer preparation, as a JSON byte array. It does not need to be a Squads member. Set this or keypair-path."
+    required: false
+  keypair-path:
+    description: "Path to the payer keypair file to use instead of keypair. The action reads the file and does not change or delete it."
+    required: false
   squads-vault:
     description: "Squads vault address to set as buffer authority"
     required: true
@@ -111,6 +114,17 @@ runs:
           exit 1
         fi
 
+    # Written once here so the nested actions share one key file instead of
+    # each writing a copy.
+    - name: Resolve keypair
+      id: keypair
+      shell: bash
+      env:
+        DEPLOY_KEYPAIR: ${{ inputs.keypair }}
+        DEPLOY_KEYPAIR_PATH: ${{ inputs.keypair-path }}
+      run: |
+        "$GITHUB_ACTION_PATH/../../scripts/resolve-key-file.sh" keypair DEPLOY_KEYPAIR DEPLOY_KEYPAIR_PATH >> "$GITHUB_OUTPUT"
+
     # A local `uses:` path resolves in the caller's checkout, so the sibling
     # actions downloaded with this one are linked into it.
     - name: Link sibling actions
@@ -126,7 +140,7 @@ runs:
         program-id: ${{ inputs.program-id }}
         program: ${{ inputs.program }}
         rpc-url: ${{ inputs.rpc-url }}
-        keypair: ${{ inputs.keypair }}
+        keypair-path: ${{ steps.keypair.outputs.path }}
         buffer-authority-address: ${{ inputs.squads-vault }}
         priority-fee: ${{ inputs.priority-fee }}
         max-sign-attempts: ${{ inputs.program-buffer-max-sign-attempts }}
@@ -141,7 +155,7 @@ runs:
       with:
         idl-path: ${{ inputs.metadata-path }}
         rpc-url: ${{ inputs.rpc-url }}
-        keypair: ${{ inputs.keypair }}
+        keypair-path: ${{ steps.keypair.outputs.path }}
         buffer-authority: ${{ inputs.squads-vault }}
         program-id: ${{ inputs.program-id }}
         seed: ${{ inputs.metadata-seed }}
@@ -156,7 +170,7 @@ runs:
         program-id: ${{ inputs.program-id }}
         program: ${{ inputs.program }}
         rpc-url: ${{ inputs.rpc-url }}
-        keypair: ${{ inputs.keypair }}
+        keypair-path: ${{ steps.keypair.outputs.path }}
         repo-url: ${{ inputs.repo-url }}
         commit-hash: ${{ inputs.commit-hash }}
         network: ${{ inputs.network }}
@@ -172,6 +186,14 @@ runs:
       if: always()
       shell: bash
       run: rm -f "$GITHUB_WORKSPACE/.solana-foundation-github-actions"
+
+    - name: Cleanup keypair
+      if: always()
+      shell: bash
+      env:
+        KEYPAIR_TEMP_PATH: ${{ steps.keypair.outputs.temp_path }}
+      run: |
+        [ -z "$KEYPAIR_TEMP_PATH" ] || rm -f "$KEYPAIR_TEMP_PATH"
 
     - name: Write summary
       shell: bash

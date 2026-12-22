@@ -15,8 +15,11 @@ inputs:
     description: "Solana RPC URL"
     required: true
   keypair:
-    description: "The keypair to use (must be the program upgrade authority for canonical metadata)"
-    required: true
+    description: "The keypair to use (must be the program upgrade authority for canonical metadata), as a JSON byte array. Set this or keypair-path."
+    required: false
+  keypair-path:
+    description: "Path to the keypair file to use instead of keypair. The action reads the file and does not change or delete it."
+    required: false
   buffer:
     description: "Buffer address to use instead of direct file upload (for Squads workflow)"
     required: false
@@ -43,14 +46,14 @@ outputs:
 runs:
   using: "composite"
   steps:
-    - name: Write keypair
+    - name: Resolve keypair
       id: keypair
       shell: bash
       env:
         DEPLOY_KEYPAIR: ${{ inputs.keypair }}
+        DEPLOY_KEYPAIR_PATH: ${{ inputs.keypair-path }}
       run: |
-        path=$("$GITHUB_ACTION_PATH/../../scripts/write-key-file.sh" DEPLOY_KEYPAIR)
-        echo "path=$path" >> "$GITHUB_OUTPUT"
+        "$GITHUB_ACTION_PATH/../../scripts/resolve-key-file.sh" keypair DEPLOY_KEYPAIR DEPLOY_KEYPAIR_PATH >> "$GITHUB_OUTPUT"
 
     - name: Upload metadata
       uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
@@ -70,47 +73,43 @@ runs:
         max_attempts: 50
         shell: bash
         command: |
-          CMD="npx @solana-program/program-metadata@0.11.0 write"
-          CMD="$CMD $SEED"
-          CMD="$CMD $PROGRAM_ID"
+          # An array keeps a key file path with spaces in one argument.
+          CMD=(npx @solana-program/program-metadata@0.11.0 write "$SEED" "$PROGRAM_ID")
 
           if [ -n "$BUFFER" ]; then
-            CMD="$CMD --buffer $BUFFER"
+            CMD+=(--buffer "$BUFFER")
             echo "Writing metadata from buffer $BUFFER..."
           elif [ -n "$IDL_PATH" ]; then
-            CMD="$CMD $IDL_PATH"
+            CMD+=("$IDL_PATH")
             echo "Writing metadata from file $IDL_PATH..."
           else
             echo "Error: Either idl-path or buffer must be provided"
             exit 1
           fi
 
-          CMD="$CMD --keypair $KEYPAIR_PATH"
-          CMD="$CMD --rpc $RPC_URL"
-          CMD="$CMD --priority-fees $PRIORITY_FEES"
+          CMD+=(--keypair "$KEYPAIR_PATH" --rpc "$RPC_URL" --priority-fees "$PRIORITY_FEES")
 
           if [ -n "$CLOSE_BUFFER" ]; then
             if [ "$CLOSE_BUFFER" = "true" ]; then
-              CMD="$CMD --close-buffer"
+              CMD+=(--close-buffer)
             else
-              CMD="$CMD --close-buffer $CLOSE_BUFFER"
+              CMD+=(--close-buffer "$CLOSE_BUFFER")
             fi
           fi
 
           if [ -z "$EXPORT" ]; then
-            echo "Running: $CMD"
-            NO_COLOR=1 $CMD
+            echo "Running: ${CMD[*]}"
+            NO_COLOR=1 "${CMD[@]}"
             exit 0
           fi
 
-          CMD="$CMD --export $EXPORT"
-          CMD="$CMD --export-encoding $EXPORT_ENCODING"
+          CMD+=(--export "$EXPORT" --export-encoding "$EXPORT_ENCODING")
           # Squads imports legacy transactions; the CLI builds v0 by default.
-          CMD="$CMD --tx-version legacy"
+          CMD+=(--tx-version legacy)
 
-          echo "Running: $CMD"
+          echo "Running: ${CMD[*]}"
           set -o pipefail
-          NO_COLOR=1 $CMD | tee metadata-export.out
+          NO_COLOR=1 "${CMD[@]}" | tee metadata-export.out
 
     - name: Parse exported transactions
       id: parse-export
@@ -133,7 +132,7 @@ runs:
       if: always()
       shell: bash
       env:
-        KEYPAIR_PATH: ${{ steps.keypair.outputs.path }}
+        KEYPAIR_TEMP_PATH: ${{ steps.keypair.outputs.temp_path }}
       run: |
-        [ -z "$KEYPAIR_PATH" ] || rm -f "$KEYPAIR_PATH"
+        [ -z "$KEYPAIR_TEMP_PATH" ] || rm -f "$KEYPAIR_TEMP_PATH"
         rm -f metadata-export.out

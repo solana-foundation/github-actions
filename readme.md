@@ -10,6 +10,7 @@ It is highly recommended to use the squads integration for program deployments.
 | `actions/<action>/action.yaml`   | Composite actions for building, verifying, deploying and publishing | This file                                                                          |
 | `.github/workflows/`             | Reusable workflows that combine the actions                         | [docs/workflows.md](docs/workflows.md)                                             |
 | `actions/squads-program-action/` | Action that creates the Squads multisig upgrade transaction         | [actions/squads-program-action/README.md](actions/squads-program-action/README.md) |
+| `actions/doppler-secret/`        | Action that fetches one deploy key from Doppler into a private file | [actions/doppler-secret/README.md](actions/doppler-secret/README.md)               |
 
 > **Action paths:** Actions live under `actions/`. Reference them as `solana-foundation/github-actions/actions/<action>@<release-tag-or-commit-sha>`. Releases before this layout used `solana-foundation/github-actions/<action>@...`; those tags and commit SHAs keep working, but upgrading to a newer release means adding `actions/` to the path. Reusable workflow paths (`.github/workflows/...`) did not change.
 
@@ -274,6 +275,7 @@ Generated client:
     - `program`: Program name
     - `rpc-url`: Solana RPC endpoint
     - `keypair`: Deployer keypair
+    - `keypair-path`: Path to a keypair file, instead of `keypair`
     - `buffer-authority-address`: Authority for the buffer
     - `priority-fee`: Transaction priority fee
 
@@ -290,6 +292,7 @@ Generated client:
     - `program`: Program name
     - `rpc-url`: Solana RPC endpoint
     - `keypair`: Payer keypair used for buffer preparation
+    - `keypair-path`: Path to a keypair file, instead of `keypair`
     - `squads-vault`: Squads vault to set as buffer authority
     - `metadata-path`: Optional IDL or metadata JSON path
     - `metadata-seed`: Program-metadata seed (default: `idl`)
@@ -311,6 +314,7 @@ Generated client:
     - `program`: Program name
     - `rpc-url`: Solana RPC endpoint
     - `keypair`: Deployer keypair
+    - `keypair-path`: Path to a keypair file, instead of `keypair`
     - `idl-authority`: Authority for IDL updates
 
 ### Program Metadata (IDL Upload via program-metadata program)
@@ -328,6 +332,7 @@ These actions use the [program-metadata](https://github.com/solana-program/progr
     - `seed`: Metadata seed type (default: "idl")
     - `rpc-url`: Solana RPC endpoint
     - `keypair`: Deployer/authority keypair
+    - `keypair-path`: Path to a keypair file, instead of `keypair`
     - `buffer`: Buffer address (for Squads workflow, instead of direct file upload)
     - `close-buffer`: Address to receive rent when closing buffer, or "true" for payer
     - `priority-fees`: Priority fees in micro-lamports (default: 100000)
@@ -345,6 +350,7 @@ These actions use the [program-metadata](https://github.com/solana-program/progr
     - `idl-path`: Path to the metadata file
     - `rpc-url`: Solana RPC endpoint
     - `keypair`: Keypair for buffer creation
+    - `keypair-path`: Path to a keypair file, instead of `keypair`
     - `buffer-authority`: Address to set as buffer authority (e.g. Squads vault)
     - `program-id`: Program ID (required for metadata PDA pre-funding)
     - `seed`: Metadata seed (default: `idl`)
@@ -387,6 +393,37 @@ Pin this action to a released tag or commit SHA instead of `main`.
 ```
 
 After the action completes, use the program buffer from the job summary when creating the program upgrade in Squads.
+
+### Key files and Doppler
+
+Every action that signs takes the key in one of two ways. Set exactly one; setting both fails the step.
+
+- `keypair`: the key itself, as a JSON byte array. The action writes it to a private temp file and deletes the file when it is done.
+- `keypair-path`: the path of a key file the caller already wrote. The action reads the file as given and does not change or delete it. `program-upgrade` also takes `program-keypair-path`.
+
+[`doppler-secret`](actions/doppler-secret/README.md) fetches a key from Doppler with GitHub OIDC and writes it to such a file, so GitHub stores no deploy key and no Doppler token:
+
+```yaml
+permissions:
+  contents: read
+  id-token: write
+
+steps:
+  - id: deployer
+    uses: solana-foundation/github-actions/actions/doppler-secret@<release-tag-or-commit-sha>
+    with:
+      identity-id: ${{ vars.DOPPLER_MAINNET_IDENTITY_ID }}
+      project: my-program
+      config: prd
+      name: MAINNET_DEPLOYER_KEYPAIR
+
+  - uses: solana-foundation/github-actions/actions/prepare-squads-release@<release-tag-or-commit-sha>
+    with:
+      keypair-path: ${{ steps.deployer.outputs.path }}
+      # other inputs unchanged
+```
+
+Run the build in a separate job without `id-token: write`: every step in a job with that permission, including a dependency's `build.rs`, can request an OIDC token and log in to Doppler itself.
 
 > **Squads "insecure" warning:** Program size is extended in CI (`write-program-buffer`). Metadata/IDL rent is pre-funded from the payer with `solana transfer` so the Squads proposal does not need a vault `SystemProgram.transfer`. The Squads action (v0.5.1 or newer) only transfers the lamport shortfall and skips the transfer entirely when CI already funded the account, and it treats a system-owned pre-funded PDA as a fresh init (owner check) so `Allocate` still works.
 

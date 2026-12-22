@@ -6,6 +6,9 @@
  * so that the actual '@actions/core' module is not imported.
  */
 import { jest } from '@jest/globals'
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import * as core from '../__fixtures__/core.js'
 
 // Mock the squad-upgrade module
@@ -48,5 +51,47 @@ describe('main.ts', () => {
     mockSquadUpgrade.mockImplementation(() => Promise.resolve())
     await run()
     expect(mockSquadUpgrade).toHaveBeenCalled()
+  })
+
+  describe('keypair-path', () => {
+    let dir: string
+    let keyFile: string
+    const fileKeypair = JSON.stringify(Array.from({ length: 64 }, (_, i) => i))
+
+    beforeEach(() => {
+      dir = mkdtempSync(join(tmpdir(), 'squads-keypair-'))
+      keyFile = join(dir, 'key.json')
+      writeFileSync(keyFile, fileKeypair + '\n')
+    })
+
+    afterEach(() => {
+      rmSync(dir, { recursive: true, force: true })
+    })
+
+    function withInputs(overrides: Record<string, string>) {
+      const base = core.getInput.getMockImplementation()!
+      core.getInput.mockImplementation((name: string) =>
+        name in overrides ? overrides[name] : base(name)
+      )
+    }
+
+    it('signs with the key from the file and leaves the file in place', async () => {
+      withInputs({ keypair: '', 'keypair-path': keyFile })
+      mockSquadUpgrade.mockImplementation(() => Promise.resolve())
+      await run()
+      expect(core.setFailed).not.toHaveBeenCalled()
+      const options = mockSquadUpgrade.mock.calls[0][0] as { keypair: string }
+      expect(JSON.parse(options.keypair)).toEqual(JSON.parse(fileKeypair))
+      expect(existsSync(keyFile)).toBe(true)
+    })
+
+    it('fails when both keypair and keypair-path are set', async () => {
+      withInputs({ 'keypair-path': keyFile })
+      await run()
+      expect(core.setFailed).toHaveBeenCalledWith(
+        "Set either 'keypair' or 'keypair-path', not both"
+      )
+      expect(mockSquadUpgrade).not.toHaveBeenCalled()
+    })
   })
 })

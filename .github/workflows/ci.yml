@@ -81,6 +81,9 @@ jobs:
       - name: Test tidy-audit-fix
         run: node --test scripts/tidy-audit-fix.test.mjs
 
+      - name: Test doppler-secret
+        run: node --test actions/doppler-secret/doppler-secret.test.mjs
+
   format:
     name: Check formatting
     runs-on: ubuntu-latest

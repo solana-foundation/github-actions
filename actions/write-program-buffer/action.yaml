@@ -54,30 +54,39 @@ runs:
     - name: Get current program size if it exists
       id: check-program
       shell: bash
+      env:
+        PROGRAM_ID: ${{ inputs.program-id }}
+        RPC_URL: ${{ inputs.rpc-url }}
       run: |
-        set +e  # Don't exit on error
+        set -euo pipefail
 
-        # Try to get program info, capture any error message
+        err_file=$(mktemp)
+        dummy_kp=$(mktemp)
+        trap 'rm -f "$err_file" "$dummy_kp"' EXIT
+        solana-keygen new -s --no-bip39-passphrase --force -o "$dummy_kp" >/dev/null
+
         echo "Checking program info..."
-        PROGRAM_INFO=$(solana program show ${{ inputs.program-id }} -u ${{ inputs.rpc-url }} 2>&1)
-        EXIT_CODE=$?
-        if [ $EXIT_CODE -eq 0 ]; then
-          echo "exists=true" >> $GITHUB_OUTPUT
-          echo "Program exists, checking size..."
-          CURRENT_SIZE=$(echo "$PROGRAM_INFO" | grep "Data Length:" | sed -E 's/.*Data Length: ([0-9]+).*/\1/' | cut -d ' ' -f1)
-          echo "Current program data length: $CURRENT_SIZE"
-          echo "data_len=$CURRENT_SIZE" >> $GITHUB_OUTPUT
-        else
-          if echo "$PROGRAM_INFO" | grep -q "Unable to find the account"; then
-            echo "exists=false" >> $GITHUB_OUTPUT
-            echo "Program does not exist yet, skipping size check"
-          else
-            echo "Error checking program: $PROGRAM_INFO"
-            echo "exists=false" >> $GITHUB_OUTPUT
+        if PROGRAM_JSON=$(solana program show --url "$RPC_URL" --keypair "$dummy_kp" --output json -- "$PROGRAM_ID" 2>"$err_file"); then
+          CURRENT_SIZE=$(jq -r 'select(.programdataAddress != null) | .dataLen // empty' <<<"$PROGRAM_JSON")
+          if ! [[ "$CURRENT_SIZE" =~ ^[0-9]+$ ]]; then
+            echo "Error: $PROGRAM_ID is not an upgradeable program: $PROGRAM_JSON" >&2
+            exit 1
           fi
+          echo "exists=true" >> "$GITHUB_OUTPUT"
+          echo "data_len=$CURRENT_SIZE" >> "$GITHUB_OUTPUT"
+          echo "Current program data length: $CURRENT_SIZE"
+          exit 0
         fi
 
-        set -e  # Restore error checking
+        ERR=$(cat "$err_file")
+        if [[ "$ERR" == *"Unable to find the account"* ]]; then
+          echo "exists=false" >> "$GITHUB_OUTPUT"
+          echo "Program does not exist yet, skipping size check"
+          exit 0
+        fi
+
+        echo "Error checking program: $ERR" >&2
+        exit 1
 
     - name: Resize program if needed
       if: steps.check-program.outputs.exists == 'true'

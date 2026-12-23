@@ -53,17 +53,39 @@ runs:
     - name: Check if program exists
       id: check-program
       shell: bash
+      env:
+        PROGRAM_ID: ${{ inputs.program-id }}
+        RPC_URL: ${{ inputs.rpc-url }}
+        HAS_PROGRAM_KEYPAIR: ${{ inputs.program-keypair != '' }}
       run: |
-        if solana program show ${{ inputs.program-id }} --url ${{ inputs.rpc-url }} 2>&1 | grep -q "Data Length:"; then
-          echo "exists=true" >> $GITHUB_OUTPUT
-        else
-          echo "exists=false" >> $GITHUB_OUTPUT
-          
-          if [ -z "${{ inputs.program-keypair }}" ]; then
-            echo "❌ Error: program-keypair input is required for initial deployment (program does not exist yet)."
+        set -euo pipefail
+
+        err_file=$(mktemp)
+        dummy_kp=$(mktemp)
+        trap 'rm -f "$err_file" "$dummy_kp"' EXIT
+        solana-keygen new -s --no-bip39-passphrase --force -o "$dummy_kp" >/dev/null
+
+        if PROGRAM_JSON=$(solana program show --url "$RPC_URL" --keypair "$dummy_kp" --output json -- "$PROGRAM_ID" 2>"$err_file"); then
+          if jq -e '.programdataAddress != null' >/dev/null 2>&1 <<<"$PROGRAM_JSON"; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "Error: $PROGRAM_ID is not an upgradeable program: $PROGRAM_JSON" >&2
+          exit 1
+        fi
+
+        ERR=$(cat "$err_file")
+        if [[ "$ERR" == *"Unable to find the account"* ]]; then
+          if [[ "$HAS_PROGRAM_KEYPAIR" != "true" ]]; then
+            echo "❌ Error: program-keypair input is required for initial deployment (program does not exist yet)." >&2
             exit 1
           fi
+          echo "exists=false" >> "$GITHUB_OUTPUT"
+          exit 0
         fi
+
+        echo "Error checking program: $ERR" >&2
+        exit 1
 
     - name: Deploy new program
       if: steps.check-program.outputs.exists == 'false'

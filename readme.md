@@ -217,7 +217,7 @@ permissions:
   id-token: write
 ```
 
-Trusted Publishing requires npm 11.5.1 or newer. The action upgrades npm when the installed version is older, so `node-version: lts/*` works without a token.
+Trusted Publishing requires npm 11.5.1 or newer. The action upgrades npm when the installed version is older, so the default `node-version` works without a token.
 
 Pin this action to a released tag or commit SHA instead of `main`.
 

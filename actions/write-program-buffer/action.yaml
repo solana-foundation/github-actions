@@ -46,20 +46,26 @@ runs:
   using: "composite"
   steps:
     - name: Write keypair
+      id: keypair
       shell: bash
-      run: echo "$DEPLOY_KEYPAIR" > ./deploy-keypair.json && chmod 600 ./deploy-keypair.json
       env:
         DEPLOY_KEYPAIR: ${{ inputs.keypair }}
+      run: |
+        path=$("$GITHUB_ACTION_PATH/../../scripts/write-key-file.sh" DEPLOY_KEYPAIR)
+        echo "path=$path" >> "$GITHUB_OUTPUT"
 
     - name: Get current program size if it exists
       id: check-program
       shell: bash
+      env:
+        PROGRAM_ID: ${{ inputs.program-id }}
+        RPC_URL: ${{ inputs.rpc-url }}
       run: |
         set +e  # Don't exit on error
 
         # Try to get program info, capture any error message
         echo "Checking program info..."
-        PROGRAM_INFO=$(solana program show ${{ inputs.program-id }} -u ${{ inputs.rpc-url }} 2>&1)
+        PROGRAM_INFO=$(solana program show "$PROGRAM_ID" -u "$RPC_URL" 2>&1)
         EXIT_CODE=$?
         if [ $EXIT_CODE -eq 0 ]; then
           echo "exists=true" >> $GITHUB_OUTPUT
@@ -82,14 +88,19 @@ runs:
     - name: Resize program if needed
       if: steps.check-program.outputs.exists == 'true'
       shell: bash
+      env:
+        PROGRAM_ID: ${{ inputs.program-id }}
+        PROGRAM: ${{ inputs.program }}
+        RPC_URL: ${{ inputs.rpc-url }}
+        KEYPAIR_PATH: ${{ steps.keypair.outputs.path }}
+        CURRENT_SIZE: ${{ steps.check-program.outputs.data_len }}
       run: |
         MIN_EXTEND_SIZE=10240
         MAX_PERMITTED_DATA_LENGTH=10485760
         PROGRAMDATA_METADATA_SIZE=45
         MAX_PROGRAM_SIZE=$((MAX_PERMITTED_DATA_LENGTH - PROGRAMDATA_METADATA_SIZE))
 
-        REQUIRED_SIZE=$(wc -c < ./target/deploy/${{ inputs.program }}.so)
-        CURRENT_SIZE="${{ steps.check-program.outputs.data_len }}"
+        REQUIRED_SIZE=$(wc -c < "./target/deploy/$PROGRAM.so")
         echo "Required size: $REQUIRED_SIZE"
         echo "Current size: $CURRENT_SIZE"
 
@@ -111,9 +122,9 @@ runs:
           fi
           echo "Program needs to be extended by $EXTEND_SIZE bytes"
           echo "Extending from the deployer keypair (permissionless) so the Squads proposal does not need a vault SOL transfer"
-          solana program extend ${{ inputs.program-id }} $EXTEND_SIZE \
-            --keypair ./deploy-keypair.json \
-            --url ${{ inputs.rpc-url }} \
+          solana program extend "$PROGRAM_ID" $EXTEND_SIZE \
+            --keypair "$KEYPAIR_PATH" \
+            --url "$RPC_URL" \
             --commitment confirmed
         else
           echo "Program size is sufficient"
@@ -122,45 +133,55 @@ runs:
     - name: Write program buffer
       id: write-buffer
       shell: bash
+      env:
+        PROGRAM: ${{ inputs.program }}
+        RPC_URL: ${{ inputs.rpc-url }}
+        KEYPAIR_PATH: ${{ steps.keypair.outputs.path }}
+        MAX_SIGN_ATTEMPTS: ${{ inputs.max-sign-attempts }}
+        WRITE_TIMEOUT_MINUTES: ${{ inputs.write-timeout-minutes }}
+        RETRY_ATTEMPTS: ${{ inputs.retry-attempts }}
+        USE_RPC: ${{ inputs.use-rpc }}
+        PRIORITY_FEE: ${{ inputs.priority-fee }}
       run: |
         set -euo pipefail
 
-        PROGRAM_SO="./target/deploy/${{ inputs.program }}.so"
-        BUFFER_KEYPAIR=$(mktemp ./buffer-keypair.XXXXXX.json)
+        PROGRAM_SO="./target/deploy/$PROGRAM.so"
+        BUFFER_KEYPAIR=$(mktemp "$RUNNER_TEMP/buffer-keypair.XXXXXX.json")
         rm -f "$BUFFER_KEYPAIR"
         solana-keygen new --no-bip39-passphrase --silent --outfile "$BUFFER_KEYPAIR"
+        echo "buffer_keypair=$BUFFER_KEYPAIR" >> "$GITHUB_OUTPUT"
         BUFFER=$(solana-keygen pubkey "$BUFFER_KEYPAIR")
-        DEPLOYER=$(solana-keygen pubkey ./deploy-keypair.json)
+        DEPLOYER=$(solana-keygen pubkey "$KEYPAIR_PATH")
         DUMPED_BUFFER=$(mktemp ./buffer-dump.XXXXXX.so)
 
         echo "Creating program buffer $BUFFER"
         echo "Deployer authority: $DEPLOYER"
         echo "Program artifact size: $(wc -c < "$PROGRAM_SO") bytes"
         echo "Program artifact sha256: $(shasum -a 256 "$PROGRAM_SO" | awk '{print $1}')"
-        echo "Max sign attempts: ${{ inputs.max-sign-attempts }}"
-        echo "Write timeout: ${{ inputs.write-timeout-minutes }} minutes"
-        echo "Write attempts: ${{ inputs.retry-attempts }}"
-        echo "Use RPC transport: ${{ inputs.use-rpc }}"
+        echo "Max sign attempts: $MAX_SIGN_ATTEMPTS"
+        echo "Write timeout: $WRITE_TIMEOUT_MINUTES minutes"
+        echo "Write attempts: $RETRY_ATTEMPTS"
+        echo "Use RPC transport: $USE_RPC"
 
         USE_RPC_ARGS=()
-        if [ "${{ inputs.use-rpc }}" = "true" ]; then
+        if [ "$USE_RPC" = "true" ]; then
           USE_RPC_ARGS=(--use-rpc)
         fi
 
         ATTEMPT=1
         STATUS=1
-        while [ "$ATTEMPT" -le "${{ inputs.retry-attempts }}" ]; do
+        while [ "$ATTEMPT" -le "$RETRY_ATTEMPTS" ]; do
           WRITE_LOG="write-buffer-${ATTEMPT}.log"
-          echo "Starting write attempt $ATTEMPT of ${{ inputs.retry-attempts }} for buffer $BUFFER"
+          echo "Starting write attempt $ATTEMPT of $RETRY_ATTEMPTS for buffer $BUFFER"
 
           set +e
-          timeout "${{ inputs.write-timeout-minutes }}m" solana program write-buffer \
+          timeout "${WRITE_TIMEOUT_MINUTES}m" solana program write-buffer \
             "$PROGRAM_SO" \
-            --url ${{ inputs.rpc-url }} \
-            --keypair ./deploy-keypair.json \
+            --url "$RPC_URL" \
+            --keypair "$KEYPAIR_PATH" \
             --buffer "$BUFFER_KEYPAIR" \
-            --max-sign-attempts ${{ inputs.max-sign-attempts }} \
-            --with-compute-unit-price ${{ inputs.priority-fee }} \
+            --max-sign-attempts "$MAX_SIGN_ATTEMPTS" \
+            --with-compute-unit-price "$PRIORITY_FEE" \
             "${USE_RPC_ARGS[@]}" \
             2>&1 | tee "$WRITE_LOG"
           STATUS=${PIPESTATUS[0]}
@@ -178,7 +199,7 @@ runs:
           fi
 
           if [ "$STATUS" -eq 124 ]; then
-            echo "Error: Buffer write attempt $ATTEMPT timed out after ${{ inputs.write-timeout-minutes }} minutes"
+            echo "Error: Buffer write attempt $ATTEMPT timed out after $WRITE_TIMEOUT_MINUTES minutes"
           else
             echo "Error: Buffer write attempt $ATTEMPT failed with exit code $STATUS"
           fi
@@ -187,7 +208,7 @@ runs:
           echo "Checking whether the buffer was written despite the CLI exit status..."
 
           rm -f "$DUMPED_BUFFER"
-          if solana program dump "$BUFFER" "$DUMPED_BUFFER" -u ${{ inputs.rpc-url }}; then
+          if solana program dump "$BUFFER" "$DUMPED_BUFFER" -u "$RPC_URL"; then
             echo "Dumped buffer size: $(wc -c < "$DUMPED_BUFFER") bytes"
             echo "Dumped buffer sha256: $(shasum -a 256 "$DUMPED_BUFFER" | awk '{print $1}')"
 
@@ -203,16 +224,16 @@ runs:
             echo "Could not dump buffer $BUFFER"
           fi
 
-          if [ "$ATTEMPT" -lt "${{ inputs.retry-attempts }}" ]; then
+          if [ "$ATTEMPT" -lt "$RETRY_ATTEMPTS" ]; then
             echo "Retrying the same buffer so solana CLI can write only the missing chunks"
             ATTEMPT=$((ATTEMPT + 1))
             continue
           fi
 
           echo "Recent transactions for buffer $BUFFER:"
-          solana transaction-history "$BUFFER" -u ${{ inputs.rpc-url }} --limit 10 || true
+          solana transaction-history "$BUFFER" -u "$RPC_URL" --limit 10 || true
           echo "Open buffers still owned by deployer $DEPLOYER:"
-          solana program show --buffers --buffer-authority "$DEPLOYER" -u ${{ inputs.rpc-url }} || true
+          solana program show --buffers --buffer-authority "$DEPLOYER" -u "$RPC_URL" || true
           rm -f "$DUMPED_BUFFER"
           exit "$STATUS"
         done
@@ -224,22 +245,28 @@ runs:
     - name: Transfer buffer authority
       if: steps.check-program.outputs.exists == 'true'
       uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
+      env:
+        BUFFER: ${{ steps.write-buffer.outputs.buffer }}
+        NEW_AUTHORITY: ${{ inputs.buffer-authority-address }}
+        RPC_URL: ${{ inputs.rpc-url }}
+        KEYPAIR_PATH: ${{ steps.keypair.outputs.path }}
       with:
         timeout_minutes: 10
         max_attempts: 50
         shell: bash
         command: |
-          BUFFER="${{ steps.write-buffer.outputs.buffer }}"
-          echo "Transferring buffer authority for $BUFFER to ${{ inputs.buffer-authority-address }}"
-          solana program set-buffer-authority $BUFFER \
-            --keypair ./deploy-keypair.json \
-            --new-buffer-authority ${{ inputs.buffer-authority-address }} \
-            --url ${{ inputs.rpc-url }}
+          echo "Transferring buffer authority for $BUFFER to $NEW_AUTHORITY"
+          solana program set-buffer-authority "$BUFFER" \
+            --keypair "$KEYPAIR_PATH" \
+            --new-buffer-authority "$NEW_AUTHORITY" \
+            --url "$RPC_URL"
 
     - name: Cleanup
       if: always()
       shell: bash
+      env:
+        KEYPAIR_PATH: ${{ steps.keypair.outputs.path }}
+        BUFFER_KEYPAIR: ${{ steps.write-buffer.outputs.buffer_keypair }}
       run: |
-        rm -f ./deploy-keypair.json
-        rm -f ./authority-keypair.json
-        rm -f ./buffer-keypair.*.json
+        [ -z "$KEYPAIR_PATH" ] || rm -f "$KEYPAIR_PATH"
+        [ -z "$BUFFER_KEYPAIR" ] || rm -f "$BUFFER_KEYPAIR"

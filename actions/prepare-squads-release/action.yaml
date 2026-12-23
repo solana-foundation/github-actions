@@ -97,12 +97,16 @@ runs:
   steps:
     - name: Validate inputs
       shell: bash
+      env:
+        EXPORT_VERIFY_PDA: ${{ inputs.export-verify-pda }}
+        REPO_URL: ${{ inputs.repo-url }}
+        COMMIT_HASH: ${{ inputs.commit-hash }}
       run: |
-        if [ "${{ inputs.export-verify-pda }}" = "true" ] && [ -z "${{ inputs.repo-url }}" ]; then
+        if [ "$EXPORT_VERIFY_PDA" = "true" ] && [ -z "$REPO_URL" ]; then
           echo "Error: repo-url is required when export-verify-pda is true"
           exit 1
         fi
-        if [ "${{ inputs.export-verify-pda }}" = "true" ] && [ -z "${{ inputs.commit-hash }}" ]; then
+        if [ "$EXPORT_VERIFY_PDA" = "true" ] && [ -z "$COMMIT_HASH" ]; then
           echo "Error: commit-hash is required when export-verify-pda is true"
           exit 1
         fi
@@ -171,21 +175,28 @@ runs:
 
     - name: Write summary
       shell: bash
+      env:
+        PROGRAM_ID: ${{ inputs.program-id }}
+        PROGRAM_BUFFER: ${{ steps.write-program-buffer.outputs.buffer }}
+        METADATA_BUFFER: ${{ steps.write-metadata-buffer.outputs.buffer }}
+        PREFUND_METADATA_ACCOUNT: ${{ inputs.prefund-metadata-account }}
+        EXPORT_VERIFY_PDA: ${{ inputs.export-verify-pda }}
+        SQUADS_VAULT: ${{ inputs.squads-vault }}
       run: |
         echo "## Squads release buffers" >> $GITHUB_STEP_SUMMARY
         echo "" >> $GITHUB_STEP_SUMMARY
-        echo "- Program: \`${{ inputs.program-id }}\`" >> $GITHUB_STEP_SUMMARY
-        echo "- Program buffer: \`${{ steps.write-program-buffer.outputs.buffer }}\`" >> $GITHUB_STEP_SUMMARY
-        if [ -n "${{ steps.write-metadata-buffer.outputs.buffer }}" ]; then
-          echo "- Metadata buffer: \`${{ steps.write-metadata-buffer.outputs.buffer }}\`" >> $GITHUB_STEP_SUMMARY
-          if [ "${{ inputs.prefund-metadata-account }}" = "true" ]; then
+        echo "- Program: \`$PROGRAM_ID\`" >> $GITHUB_STEP_SUMMARY
+        echo "- Program buffer: \`$PROGRAM_BUFFER\`" >> $GITHUB_STEP_SUMMARY
+        if [ -n "$METADATA_BUFFER" ]; then
+          echo "- Metadata buffer: \`$METADATA_BUFFER\`" >> $GITHUB_STEP_SUMMARY
+          if [ "$PREFUND_METADATA_ACCOUNT" = "true" ]; then
             echo "- Metadata PDA rent: pre-funded from payer (Squads proposal should not need a vault SystemProgram.transfer)" >> $GITHUB_STEP_SUMMARY
           fi
         fi
-        if [ "${{ inputs.export-verify-pda }}" = "true" ]; then
+        if [ "$EXPORT_VERIFY_PDA" = "true" ]; then
           echo "- Verify PDA transaction exported: \`true\`" >> $GITHUB_STEP_SUMMARY
         fi
-        echo "- Buffer authority: \`${{ inputs.squads-vault }}\`" >> $GITHUB_STEP_SUMMARY
+        echo "- Buffer authority: \`$SQUADS_VAULT\`" >> $GITHUB_STEP_SUMMARY
         echo "" >> $GITHUB_STEP_SUMMARY
         echo "Create the program upgrade from Squads using the buffer above. This action does not create a Squads proposal." >> $GITHUB_STEP_SUMMARY
         echo "Program size is extended during buffer prep; metadata/IDL rent is pre-funded from the payer when enabled." >> $GITHUB_STEP_SUMMARY

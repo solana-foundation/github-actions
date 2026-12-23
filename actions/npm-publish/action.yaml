@@ -87,11 +87,12 @@ runs:
       env:
         PACKAGE_INPUT: ${{ inputs.package }}
         TAG_INPUT: ${{ inputs.tag }}
+        PACKAGE_DIRECTORY: ${{ inputs.package-directory }}
       run: |
         set -euo pipefail
 
         if [ ! -f package.json ]; then
-          echo "::error::No package.json found in ${{ inputs.package-directory }}."
+          echo "::error::No package.json found in $PACKAGE_DIRECTORY."
           exit 1
         fi
 
@@ -191,7 +192,8 @@ runs:
     - name: Ensure npm supports trusted publishing
       if: inputs.dry-run != 'true' && steps.version_exists.outputs.exists != 'true'
       shell: bash
-      run: |
+      # Upgrades npm itself, which has no lockfile.
+      run: | # zizmor: ignore[adhoc-packages]
         set -euo pipefail
 
         REQUIRED="11.5.1"

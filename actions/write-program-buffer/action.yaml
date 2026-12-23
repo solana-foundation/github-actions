@@ -224,17 +224,33 @@ runs:
     - name: Transfer buffer authority
       if: steps.check-program.outputs.exists == 'true'
       uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4.0.0
+      env:
+        BUFFER: ${{ steps.write-buffer.outputs.buffer }}
+        NEW_AUTHORITY: ${{ inputs.buffer-authority-address }}
+        RPC_URL: ${{ inputs.rpc-url }}
       with:
         timeout_minutes: 10
         max_attempts: 50
         shell: bash
         command: |
-          BUFFER="${{ steps.write-buffer.outputs.buffer }}"
-          echo "Transferring buffer authority for $BUFFER to ${{ inputs.buffer-authority-address }}"
-          solana program set-buffer-authority $BUFFER \
+          set -euo pipefail
+
+          echo "Transferring buffer authority for $BUFFER to $NEW_AUTHORITY"
+          if ! solana program set-buffer-authority "$BUFFER" \
             --keypair ./deploy-keypair.json \
-            --new-buffer-authority ${{ inputs.buffer-authority-address }} \
-            --url ${{ inputs.rpc-url }}
+            --new-buffer-authority "$NEW_AUTHORITY" \
+            --url "$RPC_URL"; then
+            dummy_kp=$(mktemp)
+            trap 'rm -f "$dummy_kp"' EXIT
+            solana-keygen new -s --no-bip39-passphrase --force -o "$dummy_kp" >/dev/null
+            current_authority=$(solana program show --commitment confirmed --url "$RPC_URL" --keypair "$dummy_kp" --output json -- "$BUFFER" 2>/dev/null \
+              | jq -r 'select(.programdataAddress == null) | .authority // empty' || true)
+            if [[ -n "$NEW_AUTHORITY" && "$current_authority" == "$NEW_AUTHORITY" ]]; then
+              echo "Buffer $BUFFER authority is already $NEW_AUTHORITY"
+              exit 0
+            fi
+            exit 1
+          fi
 
     - name: Cleanup
       if: always()

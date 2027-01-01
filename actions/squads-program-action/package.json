@@ -42,7 +42,7 @@
     "@solana-program/compute-budget": "^0.20.0",
     "@solana-program/program-metadata": "^0.11.0",
     "@solana-program/system": "^0.16.0",
-    "@solana/kit": "^8.6.0",
+    "@solana/kit": "^8.7.0",
     "bs58": "^6.0.0"
   },
   "devDependencies": {
